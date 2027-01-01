@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAdminSettings } from '@/context/AdminSettingsContext';
-import { useT } from '@/context/LocaleContext';
+import { useLocale } from '@/context/LocaleContext';
 import { AdminAuthBar } from '@/components/AdminAuthBar';
 import { adminFetchJson } from '@/utils/adminFetch';
 import { reportAdminApiError } from '@/utils/adminSession';
@@ -33,7 +33,6 @@ import {
   DashboardSideNav,
   type DashboardNavEntry,
 } from '@/components/DashboardSideNav';
-import { useAppVersion } from '@/hooks/useAppVersion';
 import {
   Btn,
   Card,
@@ -221,6 +220,16 @@ function isNewMember(createdAt: unknown): boolean {
   if (Number.isNaN(ts)) return false;
   const ageMs = Date.now() - ts;
   return ageMs >= 0 && ageMs <= NEW_MEMBER_MS;
+}
+
+function formatUserRegisteredAt(createdAt: unknown, locale: string): string {
+  if (createdAt == null || createdAt === '') return '';
+  const date = new Date(String(createdAt));
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'en', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(date);
 }
 
 type Pagination = {
@@ -683,8 +692,7 @@ function formatRoomScheduleCell(
 }
 
 export function AdminDashboardPage() {
-  const t = useT();
-  const appVersion = useAppVersion();
+  const { t, locale } = useLocale();
   const { serverUrl, liveAppUrl, adminToken, adminName, adminUserId } = useAdminSettings();
 
   const [tab, setTab] = useState<Tab>('rooms');
@@ -2136,18 +2144,17 @@ export function AdminDashboardPage() {
 
   return (
     <div className="admin-page">
-      <div className="border-b border-gray-200/80 bg-white/70 px-4 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-900/70 sm:px-6">
+      <div className="border-b border-gray-200/75 bg-white/60 px-4 py-2.5 backdrop-blur-md dark:border-gray-800/80 dark:bg-gray-950/60 sm:px-6">
         <div
-          className={`mx-auto flex w-full flex-col gap-3 lg:flex-row lg:items-center lg:justify-between ${
+          className={`mx-auto flex w-full flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between ${
             isWideDashboardTab ? 'max-w-none' : 'max-w-7xl'
           }`}
         >
           <PageHeader
             className="shrink-0"
             title={t('dashboard.title')}
-            description={appVersion ? t('nav.version', { version: appVersion }) : undefined}
           />
-          <div className="min-w-0 w-full lg:max-w-5xl lg:flex-1">
+          <div className="min-w-0 w-full lg:max-w-3xl lg:flex-1">
             <AdminAuthBar />
           </div>
         </div>
@@ -2503,17 +2510,18 @@ export function AdminDashboardPage() {
                 <TableShell
                   className="admin-striped-table admin-users-table w-full max-w-full"
                   colWidths={[
-                    '10%',
-                    '7%',
-                    '13%',
-                    '5%',
-                    '8%',
-                    '7%',
+                    '9%',
+                    '6%',
                     '12%',
+                    '5%',
                     '7%',
+                    '6%',
+                    '9%',
+                    '11%',
+                    '6%',
                     '5%',
                     '5%',
-                    '21%',
+                    '19%',
                   ]}
                 >
                   <thead>
@@ -2525,6 +2533,7 @@ export function AdminDashboardPage() {
                         t('dashboard.users.cols.role'),
                         t('dashboard.users.cols.plan'),
                         t('dashboard.users.cols.signIn'),
+                        t('dashboard.users.cols.registeredAt'),
                         t('dashboard.users.cols.registration'),
                         t('dashboard.users.cols.profile'),
                         t('dashboard.users.cols.active'),
@@ -2593,6 +2602,13 @@ export function AdminDashboardPage() {
                         </td>
                         <td className={tableCellClass}>
                           <UserSignInBadge provider={user.provider} t={t} />
+                        </td>
+                        <td className={`${tableCellClass} break-words text-xs`}>
+                          {formatUserRegisteredAt(user.createdAt, locale) || (
+                            <span className="text-text-muted">
+                              {t('dashboard.users.registrationUnknown')}
+                            </span>
+                          )}
                         </td>
                         <td className={`${tableCellClass} break-words text-xs`}>
                           {(() => {
@@ -3550,7 +3566,8 @@ export function AdminDashboardPage() {
               ) : null}
               <p>
                 <strong>{t('dashboard.users.created')}:</strong>{' '}
-                {userDetail.createdAt ? new Date(String(userDetail.createdAt)).toLocaleString() : ''}
+                {formatUserRegisteredAt(userDetail.createdAt, locale) ||
+                  t('dashboard.users.registrationUnknown')}
               </p>
               {(() => {
                 const ip =

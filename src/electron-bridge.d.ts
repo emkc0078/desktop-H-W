@@ -56,6 +56,8 @@ export type AppUpdateProgress = {
 declare global {
   interface Window {
     hafezwayAdmin?: {
+      platform?: string;
+      arch?: string;
       getDownloadsPath: () => Promise<string>;
       openDownloadsFolder: () => Promise<{ ok: boolean; error: string | null; path: string }>;
       getLocalBackupsPath: () => Promise<string>;

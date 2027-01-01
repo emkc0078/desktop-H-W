@@ -29,13 +29,14 @@ export function LogsViewerPage() {
 
   return (
     <div className="admin-page">
-      <div className="border-b border-gray-200/80 bg-white/70 px-4 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-900/70 sm:px-6">
+      <div className="border-b border-gray-200/75 bg-white/60 px-4 py-3 backdrop-blur-md dark:border-gray-800/80 dark:bg-gray-950/60 sm:px-6">
         <div
-          className={`mx-auto flex w-full flex-col gap-3 ${
+          className={`mx-auto flex w-full flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between ${
             tab === 'logs' ? 'max-w-none' : 'max-w-7xl'
           }`}
         >
           <PageHeader
+            className="shrink-0"
             title={t('logsPage.title')}
             description={
               <>
@@ -46,32 +47,34 @@ export function LogsViewerPage() {
               </>
             }
           />
-          <div className="min-w-0 w-full">
+          <div className="min-w-0 w-full lg:max-w-3xl lg:flex-1">
             <AdminAuthBar showTestHint />
           </div>
         </div>
       </div>
 
-      <nav className="border-b border-gray-200/80 bg-white/50 px-4 py-2.5 backdrop-blur dark:border-gray-800 dark:bg-gray-950/50 sm:px-6">
+      <nav className="border-b border-gray-200/75 bg-white/40 px-4 py-2.5 backdrop-blur-md dark:border-gray-800/80 dark:bg-gray-950/40 sm:px-6">
         <div
-          className={`mx-auto flex flex-wrap gap-1.5 ${
+          className={`mx-auto flex flex-wrap gap-1 ${
             tab === 'logs' ? 'max-w-none' : 'max-w-7xl'
           }`}
         >
-          {tabs.map(({ id, labelKey }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`rounded-lg px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 ${
-                tab === id
-                  ? 'bg-brand-primary text-white shadow-sm'
-                  : 'bg-white text-text-secondary shadow-sm hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
-              }`}
-            >
-              {t(labelKey)}
-            </button>
-          ))}
+          <div className="inline-flex flex-wrap gap-1 rounded-2xl border border-gray-200/80 bg-gray-100/80 p-1 dark:border-gray-800 dark:bg-gray-900/80">
+            {tabs.map(({ id, labelKey }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`rounded-xl px-3.5 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 ${
+                  tab === id
+                    ? 'bg-white text-brand-primaryDark shadow-sm ring-1 ring-gray-200/80 dark:bg-gray-800 dark:text-brand-primaryLight dark:ring-gray-700'
+                    : 'text-text-secondary hover:text-text-primary dark:text-gray-400 dark:hover:text-gray-100'
+                }`}
+              >
+                {t(labelKey)}
+              </button>
+            ))}
+          </div>
         </div>
       </nav>
 

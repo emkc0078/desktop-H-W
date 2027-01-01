@@ -12,10 +12,10 @@ import { Btn, Modal } from '@/components/ui';
 import { useAppVersion } from '@/hooks/useAppVersion';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-lg px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 ${
+  `inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 ${
     isActive
-      ? 'bg-brand-primary text-white shadow-sm'
-      : 'text-text-secondary hover:bg-gray-100/90 dark:text-gray-300 dark:hover:bg-gray-800'
+      ? 'bg-white text-brand-primaryDark shadow-sm ring-1 ring-gray-200/80 dark:bg-gray-800 dark:text-brand-primaryLight dark:ring-gray-700'
+      : 'text-text-secondary hover:bg-white/60 hover:text-text-primary dark:text-gray-400 dark:hover:bg-gray-800/60 dark:hover:text-gray-100'
   }`;
 
 export function AppShell() {
@@ -48,7 +48,7 @@ export function AppShell() {
       <Modal open={logsGateOpen} onClose={closeLogsGate} title={t('nav.logsDevWarningTitle')} wide>
         <div className="space-y-4 text-sm">
           <div
-            className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-50"
+            className="rounded-xl border border-amber-300/90 bg-amber-50 px-4 py-3.5 text-amber-950 dark:border-amber-700/80 dark:bg-amber-950/50 dark:text-amber-50"
             role="alert"
           >
             <p className="leading-relaxed text-amber-900 dark:text-amber-100/95">
@@ -69,52 +69,81 @@ export function AppShell() {
       <AppUpdateProvider>
         <AppUpdateBanner />
 
-        <header className="sticky top-0 z-30 border-b border-gray-200/90 bg-white/90 backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/90">
-          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 rtl-flip-row">
+        <header className="sticky top-0 z-30 border-b border-gray-200/80 bg-white/85 backdrop-blur-xl dark:border-gray-800/90 dark:bg-gray-950/85">
+          <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 rtl-flip-row">
             <div className="flex min-w-0 items-center gap-3 rtl-flip-row">
-              <img
-                src={`${import.meta.env.BASE_URL}hafezway-logo.png`}
-                alt=""
-                className="h-11 w-11 shrink-0 rounded-xl object-contain sm:h-12 sm:w-12"
-              />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-brand-primary/20 bg-brand-secondary/35 p-1 shadow-sm dark:border-brand-primary/25 dark:bg-brand-primary/10">
+                <img
+                  src={`${import.meta.env.BASE_URL}hafezway-logo.png`}
+                  alt=""
+                  className="h-full w-full rounded-lg object-contain"
+                />
+              </div>
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-brand-primary sm:text-base">
-                  {t('nav.brand')}
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm font-bold tracking-tight text-text-primary dark:text-gray-50 sm:text-base">
+                    {t('nav.brand')}
+                  </span>
+                  {appVersion ? (
+                    <span className="hidden rounded-full bg-brand-secondary/80 px-2 py-0.5 text-[10px] font-bold tracking-wide text-brand-primaryDark dark:bg-brand-primary/20 dark:text-brand-primaryLight sm:inline-flex">
+                      v{appVersion}
+                    </span>
+                  ) : null}
                 </div>
-                {appVersion ? (
-                  <div className="text-[11px] text-text-muted dark:text-gray-400">
-                    {t('nav.version', { version: appVersion })}
-                  </div>
-                ) : null}
               </div>
             </div>
 
             <nav
-              className="order-last flex w-full flex-wrap gap-1.5 sm:order-none sm:w-auto sm:gap-2"
+              className="order-last flex w-full flex-wrap items-center gap-1 rounded-2xl border border-gray-200/80 bg-gray-100/80 p-1 dark:border-gray-800 dark:bg-gray-900/80 sm:order-none sm:w-auto"
               aria-label="Primary"
             >
               <NavLink to="/" end className={linkClass}>
-                {t('nav.adminDashboard')}
+                <svg className="h-4 w-4 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+                <span>{t('nav.adminDashboard')}</span>
               </NavLink>
               <NavLink to="/finance" className={linkClass}>
-                {t('nav.finance')}
+                <svg className="h-4 w-4 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                </svg>
+                <span>{t('nav.finance')}</span>
               </NavLink>
               <NavLink to="/logs" onClick={onLogsNavClick} className={linkClass}>
-                {t('nav.logsSystem')}
+                <svg className="h-4 w-4 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <polyline points="4 17 10 11 4 5" />
+                  <line x1="12" y1="19" x2="20" y2="19" />
+                </svg>
+                <span>{t('nav.logsSystem')}</span>
               </NavLink>
             </nav>
 
             <div className="flex flex-wrap items-center gap-2 rtl-flip-row">
               <AppUpdateHeaderButton />
-              <Btn
-                variant="ghost"
-                size="sm"
+              <button
                 type="button"
                 onClick={() => setDarkMode(!darkMode)}
-                className="border border-gray-200 dark:border-gray-700"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200/90 bg-white px-3 text-xs font-semibold text-text-secondary shadow-sm transition hover:bg-gray-50 hover:text-text-primary dark:border-gray-700/80 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
+                title={darkMode ? t('auth.lightMode') : t('auth.darkMode')}
+                aria-label={darkMode ? t('auth.lightMode') : t('auth.darkMode')}
               >
-                {darkMode ? t('auth.lightMode') : t('auth.darkMode')}
-              </Btn>
+                {darkMode ? (
+                  <svg className="h-4 w-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                  </svg>
+                ) : (
+                  <svg className="h-4 w-4 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                  </svg>
+                )}
+                <span className="hidden xl:inline">
+                  {darkMode ? t('auth.lightMode') : t('auth.darkMode')}
+                </span>
+              </button>
               <LanguageSwitcher />
             </div>
           </div>

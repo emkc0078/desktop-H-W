@@ -26,6 +26,8 @@ type UserRef = {
   email?: string;
   role?: string;
   userType?: string;
+  preferredLanguage?: string;
+  languageTag?: string;
 };
 
 type Conversation = {
@@ -83,6 +85,41 @@ type ChatMessage = {
   isDeleted?: boolean;
   deletedAt?: string | null;
 };
+
+type MessageTranslationState = {
+  text?: string;
+  sourceLanguage?: string;
+  targetLanguage: string;
+  showTranslated?: boolean;
+  sameLanguage?: boolean;
+  loading?: boolean;
+  error?: string;
+};
+
+type TranslateMessageResponse = {
+  data?: {
+    messageId?: string;
+    originalContent?: string;
+    translatedText?: string;
+    sourceLanguage?: string;
+    targetLanguage?: string;
+    provider?: string;
+    cached?: boolean;
+    sameLanguage?: boolean;
+  };
+  translatedText?: string;
+  sourceLanguage?: string;
+  targetLanguage?: string;
+  sameLanguage?: boolean;
+};
+
+function formatUserLanguage(user: UserRef): string {
+  const raw = String(user.preferredLanguage ?? user.languageTag ?? '').trim().toLowerCase();
+  if (!raw) return '';
+  if (raw.startsWith('ar')) return 'AR';
+  if (raw.startsWith('en')) return 'EN';
+  return raw.split('-')[0].toUpperCase();
+}
 
 type Props = {
   serverUrl: string;
@@ -445,6 +482,7 @@ export function CustomerServiceChatPanel({
   const [socketConnected, setSocketConnected] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ChatMessage | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [translations, setTranslations] = useState<Record<string, MessageTranslationState>>({});
   const markedMessageIds = useRef(new Set<string>());
   const alertedMessageIds = useRef(new Set<string>());
   const alertsPrimed = useRef(false);
@@ -492,6 +530,82 @@ export function CustomerServiceChatPanel({
   const selectedConversation = useMemo(
     () => conversations.find((conversation) => conversation._id === selectedId),
     [conversations, selectedId],
+  );
+
+  const handleToggleTranslation = useCallback(
+    async (message: ChatMessage) => {
+      const messageId = message._id;
+      const targetLanguage = locale === 'ar' ? 'ar' : 'en';
+      if (!messageId || !apiBase || !adminToken) return;
+
+      const existing = translations[messageId];
+      if (existing && existing.targetLanguage === targetLanguage && existing.text && !existing.error) {
+        setTranslations((current) => ({
+          ...current,
+          [messageId]: {
+            ...current[messageId],
+            showTranslated: !current[messageId].showTranslated,
+          },
+        }));
+        return;
+      }
+
+      setTranslations((current) => ({
+        ...current,
+        [messageId]: {
+          targetLanguage,
+          loading: true,
+          showTranslated: false,
+          error: undefined,
+        },
+      }));
+
+      try {
+        const res = await adminFetchJson<TranslateMessageResponse>(
+          `${apiBase}/api/chat/messages/${encodeURIComponent(messageId)}/translate`,
+          adminToken,
+          {
+            method: 'POST',
+            body: JSON.stringify({ targetLanguage }),
+          },
+        );
+        const payload = res?.data ?? res;
+        const translatedText = String(payload?.translatedText ?? '').trim();
+        const sameLanguage = Boolean(payload?.sameLanguage);
+
+        if (!translatedText) {
+          throw new Error(t('dashboard.customerService.translateFailed'));
+        }
+
+        setTranslations((current) => ({
+          ...current,
+          [messageId]: {
+            text: translatedText,
+            sourceLanguage: payload?.sourceLanguage,
+            targetLanguage,
+            sameLanguage,
+            showTranslated: !sameLanguage,
+            loading: false,
+            error: undefined,
+          },
+        }));
+      } catch (error) {
+        const msg =
+          error instanceof Error && error.message
+            ? error.message
+            : t('dashboard.customerService.translateFailed');
+        setTranslations((current) => ({
+          ...current,
+          [messageId]: {
+            targetLanguage,
+            loading: false,
+            showTranslated: false,
+            error: msg,
+          },
+        }));
+      }
+    },
+    [adminToken, apiBase, locale, t, translations],
   );
 
   const formatTime = useCallback(
@@ -1176,6 +1290,11 @@ export function CustomerServiceChatPanel({
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
+                    {formatUserLanguage(userForConversation(selectedConversation)) && (
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                        {formatUserLanguage(userForConversation(selectedConversation))}
+                      </span>
+                    )}
                   </div>
                 </div>
               </header>
@@ -1225,9 +1344,75 @@ export function CustomerServiceChatPanel({
                               }
                             />
                           ) : (
-                            <p className="whitespace-pre-wrap break-words text-sm">
-                              {message.content ?? message.text ?? ''}
-                            </p>
+                            (() => {
+                              const originalText = message.content ?? message.text ?? '';
+                              const targetLang = locale === 'ar' ? 'ar' : 'en';
+                              const tr = translations[message._id];
+                              const matchesLocale = Boolean(tr && tr.targetLanguage === targetLang);
+                              const showingTranslated = Boolean(
+                                matchesLocale && tr?.showTranslated && tr?.text && !tr?.sameLanguage,
+                              );
+                              const displayedText = showingTranslated
+                                ? tr!.text!
+                                : originalText;
+                              const canTranslate = originalText.trim().length > 0;
+                              return (
+                                <div>
+                                  <p className="whitespace-pre-wrap break-words text-sm">
+                                    {displayedText}
+                                  </p>
+                                  {canTranslate && (
+                                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                                      <button
+                                        type="button"
+                                        disabled={Boolean(matchesLocale && tr?.loading)}
+                                        onClick={() => void handleToggleTranslation(message)}
+                                        className={`text-[11px] font-medium underline-offset-2 hover:underline disabled:opacity-60 ${
+                                          mine
+                                            ? 'text-white/85 hover:text-white'
+                                            : 'text-brand-primary dark:text-emerald-300'
+                                        }`}
+                                      >
+                                        {matchesLocale && tr?.loading
+                                          ? t('dashboard.customerService.translating')
+                                          : showingTranslated
+                                            ? t('dashboard.customerService.showOriginal')
+                                            : matchesLocale && tr?.text && !tr?.sameLanguage
+                                              ? t('dashboard.customerService.showTranslation')
+                                              : t('dashboard.customerService.translate')}
+                                      </button>
+                                      {showingTranslated && (
+                                        <span
+                                          className={`text-[10px] ${
+                                            mine ? 'text-white/70' : 'text-gray-400 dark:text-gray-400'
+                                          }`}
+                                        >
+                                          {t('dashboard.customerService.translatedLabel')}
+                                        </span>
+                                      )}
+                                      {matchesLocale && tr?.sameLanguage && !tr?.loading && (
+                                        <span
+                                          className={`text-[10px] ${
+                                            mine ? 'text-white/70' : 'text-gray-400 dark:text-gray-400'
+                                          }`}
+                                        >
+                                          {t('dashboard.customerService.sameLanguage')}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                  {matchesLocale && tr?.error && (
+                                    <p
+                                      className={`mt-1 text-[10px] ${
+                                        mine ? 'text-amber-200' : 'text-red-600 dark:text-red-300'
+                                      }`}
+                                    >
+                                      {tr.error}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })()
                           )}
                           <p className={`mt-1 text-xs ${mine ? 'text-white/70' : 'text-gray-500 dark:text-gray-400'}`}>
                             {formatTime(message.createdAt)}

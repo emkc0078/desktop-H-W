@@ -222,6 +222,7 @@ export function AdminAuthBar({ showTestHint }: Props) {
   const [email, setEmail] = useState(() => readRememberedEmail());
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [connectionExpanded, setConnectionExpanded] = useState(false);
   const [rememberMe, setRememberMe] = useState(() => readRememberMeDefault());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -284,70 +285,103 @@ export function AdminAuthBar({ showTestHint }: Props) {
     ? adminName.trim().charAt(0).toUpperCase()
     : '?';
 
+  const shortHost = (url: string) => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return url.replace(/^https?:\/\//i, '');
+    }
+  };
+
   return (
-    <div className="flex w-full flex-col gap-3">
+    <div className="flex w-full flex-col gap-2.5">
       {adminToken ? (
         <div className="w-full">
-          <div className="rounded-2xl border border-gray-200/95 bg-gray-50/95 p-4 shadow-sm dark:border-gray-600 dark:bg-gray-900/60 dark:shadow-inner">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch rtl-flip-row">
-              <div className="flex w-full flex-col gap-1.5 lg:w-[min(100%,18rem)] lg:shrink-0">
+          <div className="rounded-2xl border border-gray-200/85 bg-white/90 px-3.5 py-2.5 shadow-sm backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/75">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rtl-flip-row">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 rtl-flip-row">
+                <button
+                  type="button"
+                  onClick={() => setConnectionExpanded((v) => !v)}
+                  className="inline-flex max-w-full items-center gap-2 rounded-xl border border-gray-200/90 bg-gray-50/90 px-3 py-1.5 text-xs font-medium text-text-secondary transition hover:border-brand-primary/40 hover:bg-brand-secondary/35 dark:border-gray-700/80 dark:bg-gray-800/80 dark:text-gray-200 dark:hover:border-brand-primary/50"
+                  aria-expanded={connectionExpanded}
+                  title={serverUrl}
+                >
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      isLocalhostUrl(serverUrl) ? 'bg-amber-500' : 'bg-emerald-500'
+                    }`}
+                    aria-hidden
+                  />
+                  <span className="truncate font-mono">{shortHost(serverUrl)}</span>
+                  <svg
+                    className={`h-3.5 w-3.5 shrink-0 opacity-60 transition-transform ${
+                      connectionExpanded ? 'rotate-180' : ''
+                    }`}
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
+                {liveAppUrl ? (
+                  <span
+                    className="hidden items-center gap-1.5 rounded-xl bg-gray-100/80 px-2.5 py-1.5 font-mono text-[11px] text-text-muted dark:bg-gray-800/70 dark:text-gray-400 xl:inline-flex"
+                    title={liveAppUrl}
+                  >
+                    <span className="opacity-70">{t('auth.toolbarRooms')}:</span>
+                    <span className="max-w-[14rem] truncate text-text-secondary dark:text-gray-300">
+                      {shortHost(liveAppUrl)}
+                    </span>
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="flex items-center gap-2.5 rtl-flip-row">
+                <div className="flex min-w-0 items-center gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-1 dark:border-emerald-800/60 dark:bg-emerald-950/35">
+                  <div
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-primary to-brand-primaryDark text-xs font-bold text-white shadow-sm"
+                    aria-hidden
+                  >
+                    {sessionInitial}
+                  </div>
+                  <span className="max-w-[12rem] truncate text-xs font-semibold text-text-primary dark:text-gray-100">
+                    {adminName || t('auth.administrator')}
+                  </span>
+                </div>
+                <Btn variant="secondary" size="sm" type="button" className="shrink-0" onClick={onLogout}>
+                  {t('auth.logOut')}
+                </Btn>
+              </div>
+            </div>
+
+            {connectionExpanded ? (
+              <div className="admin-animate-in mt-3 grid gap-3 border-t border-gray-100 pt-3 dark:border-gray-800 lg:grid-cols-2">
                 <BackendApiPicker
                   serverUrl={serverUrl}
                   setServerUrl={setServerUrl}
                   selectClassName={selectToolbarClass}
                 />
-              </div>
-
-              <div
-                className="hidden lg:block lg:w-px lg:shrink-0 lg:bg-gray-200 lg:opacity-90 dark:lg:bg-gray-600"
-                aria-hidden
-              />
-
-              <div className="min-w-0 flex flex-1 flex-col gap-1.5 lg:min-w-[12rem]">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                  {t('auth.toolbarRooms')}
-                </span>
-                <Input
-                  value={liveAppUrl}
-                  onChange={(e) => setLiveAppUrl(e.target.value)}
-                  placeholder={DEFAULT_LIVE_APP}
-                  className="h-10 font-mono text-xs shadow-sm dark:shadow-none sm:text-sm"
-                  spellCheck={false}
-                  title={liveAppUrl}
-                />
-              </div>
-
-              <div
-                className="hidden lg:block lg:w-px lg:shrink-0 lg:bg-gray-200 lg:opacity-90 dark:lg:bg-gray-600"
-                aria-hidden
-              />
-
-              <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-emerald-200/85 bg-emerald-50 px-4 py-3 shadow-sm dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:shadow-none lg:max-w-md lg:flex-initial">
-                <div
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-teal-700 text-sm font-bold text-white shadow-md ring-2 ring-white/30 dark:ring-emerald-950/50"
-                  aria-hidden
-                >
-                  {sessionInitial}
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                    {t('auth.toolbarRooms')}
+                  </span>
+                  <Input
+                    value={liveAppUrl}
+                    onChange={(e) => setLiveAppUrl(e.target.value)}
+                    placeholder={DEFAULT_LIVE_APP}
+                    className="h-10 font-mono text-xs sm:text-sm"
+                    spellCheck={false}
+                    title={liveAppUrl}
+                  />
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-text-primary dark:text-gray-100">
-                    {adminName || t('auth.administrator')}
-                  </p>
-                  <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700/85 dark:text-emerald-400/90">
-                    {t('auth.sessionRoomBase')}
-                  </p>
-                  <p
-                    className="truncate font-mono text-xs leading-snug text-text-secondary dark:text-gray-400"
-                    title={liveAppUrl || undefined}
-                  >
-                    {liveAppUrl || '\u2014'}
-                  </p>
-                </div>
-                <Btn variant="secondary" type="button" className="shrink-0" onClick={onLogout}>
-                  {t('auth.logOut')}
-                </Btn>
               </div>
-            </div>
+            ) : null}
           </div>
         </div>
       ) : (

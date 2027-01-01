@@ -281,6 +281,29 @@ export function DashboardSideNav({
 }: Props) {
   const t = useT();
   const activeLabel = useMemo(() => findActiveLabel(entries, activeId), [entries, activeId]);
+  const [navSearch, setNavSearch] = useState('');
+
+  const filteredEntries = useMemo(() => {
+    const q = navSearch.trim().toLowerCase();
+    if (!q) return entries;
+    const result: DashboardNavEntry[] = [];
+    for (const entry of entries) {
+      if (entry.kind === 'item') {
+        if (entry.label.toLowerCase().includes(q)) result.push(entry);
+      } else {
+        const parentMatch = entry.label.toLowerCase().includes(q);
+        const matchingChildren = entry.children.filter((c) =>
+          c.label.toLowerCase().includes(q),
+        );
+        if (parentMatch) {
+          result.push(entry);
+        } else if (matchingChildren.length > 0) {
+          result.push({ ...entry, children: matchingChildren });
+        }
+      }
+    }
+    return result;
+  }, [entries, navSearch]);
 
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => {
     const initial = new Set<string>();
@@ -342,7 +365,51 @@ export function DashboardSideNav({
     return () => mq.removeEventListener('change', onChange);
   }, [onMobileOpenChange]);
 
+  const effectiveExpandedIds = useMemo(() => {
+    if (!navSearch.trim()) return expandedIds;
+    const all = new Set<string>(expandedIds);
+    for (const entry of filteredEntries) {
+      if (entry.kind === 'group') all.add(entry.id);
+    }
+    return all;
+  }, [expandedIds, filteredEntries, navSearch]);
+
   const closeMobile = () => onMobileOpenChange(false);
+
+  const searchInput = (
+    <div className="relative mt-3">
+      <svg
+        className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        <circle cx="11" cy="11" r="8" />
+        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </svg>
+      <input
+        type="search"
+        value={navSearch}
+        onChange={(e) => setNavSearch(e.target.value)}
+        placeholder={t('common.search')}
+        className="h-8 w-full rounded-xl border border-gray-200/90 bg-gray-50/90 pe-7 ps-8 text-xs text-text-primary placeholder:text-text-muted/80 transition focus:border-brand-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-primary/20 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100 dark:focus:bg-gray-950"
+      />
+      {navSearch ? (
+        <button
+          type="button"
+          onClick={() => setNavSearch('')}
+          className="absolute end-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-md text-xs text-text-muted hover:bg-gray-200/70 hover:text-text-primary dark:hover:bg-gray-800"
+          aria-label="Clear"
+        >
+          ×
+        </button>
+      ) : null}
+    </div>
+  );
 
   return (
     <>
@@ -380,28 +447,29 @@ export function DashboardSideNav({
 
       {/* Desktop sidebar */}
       <aside
-        className="admin-side-nav sticky top-0 z-20 hidden max-h-[100dvh] w-64 shrink-0 flex-col overflow-hidden border-e border-gray-200/90 bg-white dark:border-gray-800 dark:bg-gray-950 lg:flex xl:w-72"
+        className="admin-side-nav sticky top-[61px] z-20 hidden max-h-[calc(100dvh-61px)] w-64 shrink-0 flex-col overflow-hidden border-e border-gray-200/80 bg-white/85 backdrop-blur-md dark:border-gray-800/90 dark:bg-gray-950/85 lg:flex xl:w-72"
         aria-label={t('dashboard.nav.menu')}
       >
-        <div className="shrink-0 border-b border-gray-100 px-4 py-4 dark:border-gray-800">
+        <div className="shrink-0 border-b border-gray-100/90 px-4 py-3.5 dark:border-gray-800/90">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-1.5 rounded-full bg-brand-primary" aria-hidden />
-            <div>
-              <h2 className="text-sm font-semibold text-text-primary dark:text-gray-100">
+            <span className="inline-flex h-7 w-1.5 rounded-full bg-gradient-to-b from-brand-primary to-brand-primaryDark" aria-hidden />
+            <div className="min-w-0">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-text-muted dark:text-gray-400">
                 {t('dashboard.nav.menu')}
               </h2>
-              <p className="text-[11px] text-text-muted dark:text-gray-500">
+              <p className="truncate text-sm font-semibold text-text-primary dark:text-gray-100">
                 {activeLabel || '—'}
               </p>
             </div>
           </div>
+          {searchInput}
         </div>
         <div className="admin-side-nav-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <NavTree
-            entries={entries}
+            entries={filteredEntries}
             activeId={activeId}
             onSelect={onSelect}
-            expandedIds={expandedIds}
+            expandedIds={effectiveExpandedIds}
             onToggleGroup={toggleGroup}
           />
         </div>
@@ -443,12 +511,13 @@ export function DashboardSideNav({
               </button>
             </div>
             <div className="admin-side-nav-scroll min-h-0 flex-1 overflow-y-auto">
+              <div className="px-3 pt-1">{searchInput}</div>
               <NavTree
-                entries={entries}
+                entries={filteredEntries}
                 activeId={activeId}
                 onSelect={onSelect}
                 onAfterSelect={closeMobile}
-                expandedIds={expandedIds}
+                expandedIds={effectiveExpandedIds}
                 onToggleGroup={toggleGroup}
               />
             </div>

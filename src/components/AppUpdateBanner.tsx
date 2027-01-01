@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { useAdminSettings } from '@/context/AdminSettingsContext';
 import { useT } from '@/context/LocaleContext';
-import { Btn } from '@/components/ui';
+import { Btn, Modal } from '@/components/ui';
 import {
   resolveMirroredInstaller,
   syncDesktopUpdateToServer,
@@ -55,7 +55,8 @@ function UpdateProgressBar({
   compact?: boolean;
 }) {
   const t = useT();
-  const percent = Math.round(progress.percent);
+  const percent = Math.min(100, Math.max(0, Math.round(progress.percent)));
+  const hasTotal = Number.isFinite(progress.total) && progress.total > 0;
   return (
     <div
       className={
@@ -66,20 +67,38 @@ function UpdateProgressBar({
       role="status"
       aria-live="polite"
     >
-      <p
-        className={`font-medium text-sky-950 dark:text-sky-50 ${compact ? 'text-xs' : 'text-sm'}`}
-      >
-        {t('update.downloadingTitle', { version, percent: String(percent) })}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p
+          className={`font-medium text-sky-950 dark:text-sky-50 ${compact ? 'text-xs' : 'text-sm'}`}
+        >
+          {hasTotal || percent > 0
+            ? t('update.downloadingTitle', { version, percent: String(percent) })
+            : t('update.downloadingUnknown', { version })}
+        </p>
+        {hasTotal || percent > 0 ? (
+          <span
+            className={`shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300 ${
+              compact ? 'text-[11px]' : 'text-xs'
+            }`}
+          >
+            {percent}%
+          </span>
+        ) : null}
+      </div>
       <p className={`text-sky-900/80 dark:text-sky-100/80 ${compact ? 'mt-0.5 text-[11px]' : 'mt-1 text-xs'}`}>
-        {formatBytes(progress.transferred)} /{' '}
-        {formatBytes(progress.total || progress.transferred || 1)}
+        {hasTotal
+          ? `${formatBytes(progress.transferred)} / ${formatBytes(progress.total)}`
+          : formatBytes(progress.transferred)}
       </p>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-sky-200 dark:bg-sky-900">
-        <div
-          className="h-full rounded-full bg-sky-600 transition-all dark:bg-sky-400"
-          style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
-        />
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-sky-200 dark:bg-sky-900">
+        {hasTotal || percent > 0 ? (
+          <div
+            className="h-full rounded-full bg-sky-600 transition-all duration-150 dark:bg-sky-400"
+            style={{ width: `${percent}%` }}
+          />
+        ) : (
+          <div className="h-full w-1/3 animate-pulse rounded-full bg-sky-600 dark:bg-sky-400" />
+        )}
       </div>
     </div>
   );
@@ -90,14 +109,20 @@ type AppUpdateContextValue = {
   info: UpdateInfo | undefined;
   dismissBanner: () => void;
   bannerDismissed: boolean;
+  restartPromptOpen: boolean;
+  dismissRestartPrompt: () => void;
   download: () => Promise<void>;
+  reportDownloadStart: (version: string, totalBytes?: number) => void;
+  reportDownloadProgress: (version: string, progress: DownloadProgressState) => void;
+  reportDownloadComplete: (version: string, filePath?: string, openedExternally?: boolean) => void;
+  reportDownloadError: (version: string, message: string) => void;
   install: () => void;
   openReleasePage: () => void;
 };
 
 const AppUpdateContext = createContext<AppUpdateContextValue | null>(null);
 
-function useAppUpdate(): AppUpdateContextValue {
+export function useAppUpdate(): AppUpdateContextValue {
   const ctx = useContext(AppUpdateContext);
   if (!ctx) throw new Error('useAppUpdate must be used within AppUpdateProvider');
   return ctx;
@@ -108,6 +133,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
   const { serverUrl, adminToken } = useAdminSettings();
   const [status, setStatus] = useState<UpdateStatus>({ kind: 'idle' });
   const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
+  const [restartPromptDismissedVersion, setRestartPromptDismissedVersion] = useState<string | null>(null);
   const [downloadedFilePath, setDownloadedFilePath] = useState<string | null>(null);
   const syncedVersionRef = useRef<string | null>(null);
 
@@ -250,11 +276,19 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
         progress: { percent: 0, transferred: 0, total: mirrored.bytes },
       });
       const dlResult = await downloadInstaller(mirrored.setupUrl, mirrored.setupFile, (progress) => {
-        setStatus({ kind: 'downloading', info: downloadInfo, progress });
+        const total = progress.total || mirrored.bytes || 0;
+        const percent =
+          total > 0 ? Math.min(100, (progress.transferred / total) * 100) : progress.percent;
+        setStatus({
+          kind: 'downloading',
+          info: downloadInfo,
+          progress: { percent, transferred: progress.transferred, total },
+        });
       });
       if (dlResult.path) {
         setDownloadedFilePath(dlResult.path);
       }
+      setRestartPromptDismissedVersion(null);
       setStatus({
         kind: 'downloaded',
         info: { ...downloadInfo, openedExternally: dlResult.mode === 'browser' },
@@ -290,17 +324,119 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     if (info) setDismissedVersion(info.version);
   }, [info]);
 
+  const dismissRestartPrompt = useCallback(() => {
+    if (info) setRestartPromptDismissedVersion(info.version);
+  }, [info]);
+
+  const reportDownloadStart = useCallback((version: string, totalBytes = 0) => {
+    setDismissedVersion(null);
+    setRestartPromptDismissedVersion(null);
+    setStatus((prev) => {
+      const currentVersion =
+        prev.kind === 'available' ||
+        prev.kind === 'downloading' ||
+        prev.kind === 'downloaded' ||
+        prev.kind === 'error'
+          ? prev.info?.currentVersion || ''
+          : '';
+      return {
+        kind: 'downloading',
+        info: { version, currentVersion },
+        progress: { percent: 0, transferred: 0, total: totalBytes },
+      };
+    });
+  }, []);
+
+  const reportDownloadProgress = useCallback((version: string, progress: DownloadProgressState) => {
+    setStatus((prev) => {
+      const baseInfo =
+        prev.kind === 'available' ||
+        prev.kind === 'downloading' ||
+        prev.kind === 'downloaded' ||
+        prev.kind === 'error'
+          ? prev.info ?? { version, currentVersion: '' }
+          : { version, currentVersion: '' };
+      return {
+        kind: 'downloading',
+        info: { ...baseInfo, version },
+        progress,
+      };
+    });
+  }, []);
+
+  const reportDownloadComplete = useCallback(
+    (version: string, filePath?: string, openedExternally?: boolean) => {
+      if (filePath) setDownloadedFilePath(filePath);
+      setRestartPromptDismissedVersion(null);
+      setStatus((prev) => {
+        const currentVersion =
+          prev.kind === 'available' ||
+          prev.kind === 'downloading' ||
+          prev.kind === 'downloaded' ||
+          prev.kind === 'error'
+            ? prev.info?.currentVersion || ''
+            : '';
+        return {
+          kind: 'downloaded',
+          info: { version, currentVersion, openedExternally },
+        };
+      });
+    },
+    [],
+  );
+
+  const reportDownloadError = useCallback((version: string, message: string) => {
+    setStatus((prev) => {
+      const currentVersion =
+        prev.kind === 'available' ||
+        prev.kind === 'downloading' ||
+        prev.kind === 'downloaded' ||
+        prev.kind === 'error'
+          ? prev.info?.currentVersion || ''
+          : '';
+      return {
+        kind: 'error',
+        message,
+        info: { version, currentVersion },
+      };
+    });
+  }, []);
+
+  const restartPromptOpen = Boolean(
+    status.kind === 'downloaded' && info && restartPromptDismissedVersion !== info.version,
+  );
+
   const value = useMemo(
     () => ({
       status,
       info,
       dismissBanner,
       bannerDismissed: Boolean(info && dismissedVersion === info.version),
+      restartPromptOpen,
+      dismissRestartPrompt,
       download,
+      reportDownloadStart,
+      reportDownloadProgress,
+      reportDownloadComplete,
+      reportDownloadError,
       install,
       openReleasePage,
     }),
-    [status, info, dismissBanner, dismissedVersion, download, install, openReleasePage],
+    [
+      status,
+      info,
+      dismissBanner,
+      dismissedVersion,
+      restartPromptOpen,
+      dismissRestartPrompt,
+      download,
+      reportDownloadStart,
+      reportDownloadProgress,
+      reportDownloadComplete,
+      reportDownloadError,
+      install,
+      openReleasePage,
+    ],
   );
 
   return <AppUpdateContext.Provider value={value}>{children}</AppUpdateContext.Provider>;
@@ -308,8 +444,17 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
 
 export function AppUpdateBanner() {
   const t = useT();
-  const { status, info, bannerDismissed, download, install, openReleasePage, dismissBanner } =
-    useAppUpdate();
+  const {
+    status,
+    info,
+    bannerDismissed,
+    restartPromptOpen,
+    dismissRestartPrompt,
+    download,
+    install,
+    openReleasePage,
+    dismissBanner,
+  } = useAppUpdate();
 
   if (
     !info ||
@@ -320,57 +465,79 @@ export function AppUpdateBanner() {
   }
 
   return (
-    <div
-      className="border-b border-sky-300 bg-sky-50 px-4 py-3 text-sky-950 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-50"
-      role="status"
-    >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 rtl-flip-row">
-        <div className="min-w-0 flex-1 space-y-1">
-          {status.kind === 'downloading' ? (
-            <UpdateProgressBar version={info.version} progress={status.progress} />
-          ) : (
-            <>
-              <p className="text-sm font-semibold">
-                {status.kind === 'downloaded'
-                  ? t('update.readyTitle', { version: info.version })
-                  : t('update.availableTitle', { version: info.version })}
-              </p>
-              <p className="text-xs text-sky-900/80 dark:text-sky-100/80">
-                {status.kind === 'error'
-                  ? t('update.downloadFailed', { message: status.message })
-                  : t('update.availableBody', {
-                      current: info.currentVersion,
-                      latest: info.version,
-                    })}
-                {status.kind !== 'error' && info.simulated ? ` ${t('update.devPreview')}` : ''}
-              </p>
-            </>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 rtl-flip-row">
-          {status.kind === 'available' || status.kind === 'error' ? (
-            <Btn type="button" variant="info" onClick={() => void download()}>
-              {t('update.download')}
-            </Btn>
-          ) : null}
-          {status.kind === 'downloaded' ? (
-            <Btn type="button" variant="success" onClick={install}>
-              {t('update.installRestart')}
-            </Btn>
-          ) : null}
-          {status.kind === 'available' || status.kind === 'error' || status.kind === 'downloaded' ? (
-            <Btn type="button" variant="secondary" onClick={openReleasePage}>
-              {t('update.openReleasePage')}
-            </Btn>
-          ) : null}
-          {status.kind === 'available' || status.kind === 'error' ? (
-            <Btn type="button" variant="secondary" onClick={dismissBanner}>
-              {t('common.dismiss')}
-            </Btn>
-          ) : null}
+    <>
+      <div
+        className="border-b border-sky-300 bg-sky-50 px-4 py-3 text-sky-950 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-50"
+        role="status"
+      >
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 rtl-flip-row">
+          <div className="min-w-0 flex-1 space-y-1">
+            {status.kind === 'downloading' ? (
+              <UpdateProgressBar version={info.version} progress={status.progress} />
+            ) : (
+              <>
+                <p className="text-sm font-semibold">
+                  {status.kind === 'downloaded'
+                    ? t('update.readyTitle', { version: info.version })
+                    : t('update.availableTitle', { version: info.version })}
+                </p>
+                <p className="text-xs text-sky-900/80 dark:text-sky-100/80">
+                  {status.kind === 'error'
+                    ? t('update.downloadFailed', { message: status.message })
+                    : t('update.availableBody', {
+                        current: info.currentVersion,
+                        latest: info.version,
+                      })}
+                  {status.kind !== 'error' && info.simulated ? ` ${t('update.devPreview')}` : ''}
+                </p>
+              </>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 rtl-flip-row">
+            {status.kind === 'available' || status.kind === 'error' ? (
+              <Btn type="button" variant="info" onClick={() => void download()}>
+                {t('update.download')}
+              </Btn>
+            ) : null}
+            {status.kind === 'downloaded' ? (
+              <Btn type="button" variant="success" onClick={install}>
+                {t('update.installRestart')}
+              </Btn>
+            ) : null}
+            {status.kind === 'available' || status.kind === 'error' || status.kind === 'downloaded' ? (
+              <Btn type="button" variant="secondary" onClick={openReleasePage}>
+                {t('update.openReleasePage')}
+              </Btn>
+            ) : null}
+            {status.kind === 'available' || status.kind === 'error' ? (
+              <Btn type="button" variant="secondary" onClick={dismissBanner}>
+                {t('common.dismiss')}
+              </Btn>
+            ) : null}
+          </div>
         </div>
       </div>
-    </div>
+
+      <Modal
+        open={restartPromptOpen}
+        title={t('update.restartPromptTitle', { version: info.version })}
+        onClose={dismissRestartPrompt}
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-text-secondary dark:text-gray-200">
+            {t('update.restartPromptBody')}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2 rtl-flip-row">
+            <Btn type="button" variant="secondary" onClick={dismissRestartPrompt}>
+              {t('update.later')}
+            </Btn>
+            <Btn type="button" variant="success" onClick={install}>
+              {t('update.restartNow')}
+            </Btn>
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }
 
