@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell, ipcMain, dialog, net } = require('electron');
+const { app, BrowserWindow, Menu, session, shell, ipcMain, dialog, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -23,17 +23,40 @@ ipcMain.handle('admin:open-downloads-folder', async () => {
   return { ok: !err, error: err || null, path: folderPath };
 });
 
+function isSafeHttpUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isPathInsideDir(targetPath, parentDir) {
+  const resolvedTarget = path.resolve(targetPath);
+  const resolvedParent = path.resolve(parentDir);
+  const rel = path.relative(resolvedParent, resolvedTarget);
+  return Boolean(rel && !rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+const ALLOWED_INSTALLER_EXTS = new Set(['.exe', '.msi', '.dmg', '.pkg', '.zip']);
+
 /**
  * Download a remote file into the OS Downloads folder.
  * onProgress({ percent, transferred, total, fileName })
  */
 async function downloadUrlToDownloads(targetUrl, fileName, onProgress) {
   const safeName = path.basename(typeof fileName === 'string' ? fileName.trim() : '');
-  if (!/^https?:\/\//i.test(targetUrl) || !safeName || safeName.includes('..')) {
+  const downloadsDir = app.getPath('downloads');
+  if (!isSafeHttpUrl(targetUrl) || !safeName || safeName.includes('..')) {
     throw new Error('Invalid download request');
   }
 
-  const destPath = path.join(app.getPath('downloads'), safeName);
+  const destPath = path.join(downloadsDir, safeName);
+  if (!isPathInsideDir(destPath, downloadsDir)) {
+    throw new Error('Invalid download path');
+  }
   const partialPath = `${destPath}.partial`;
 
   try {
@@ -396,8 +419,17 @@ ipcMain.handle('admin:run-restore-on-server', async (_evt, rawOpts) => {
   const noReload = opts.noReload === true;
   const envOwner = typeof opts.envOwner === 'string' ? opts.envOwner.trim() : '';
 
-  if (!archivePath || !fs.existsSync(archivePath)) {
+  if (!archivePath) {
+    return { ok: false, error: 'Archive path is required' };
+  }
+  let archiveStat;
+  try {
+    archiveStat = fs.statSync(archivePath);
+  } catch {
     return { ok: false, error: `Archive not found: ${archivePath}` };
+  }
+  if (!archiveStat.isFile() || !/\.(tar\.gz|tgz)$/i.test(archivePath)) {
+    return { ok: false, error: `Invalid backup archive file: ${archivePath}` };
   }
   if (!SAFE_SERVER_RE.test(server)) {
     return { ok: false, error: `Invalid server target. Expected user@host (got: "${server}")` };
@@ -428,7 +460,7 @@ ipcMain.handle('admin:run-restore-on-server', async (_evt, rawOpts) => {
   const scpResult = await new Promise((resolve) => {
     execFile(
       'scp',
-      ['-q', archivePath, `${server}:${remoteInbox}`],
+      ['-q', '--', archivePath, `${server}:${remoteInbox}`],
       { windowsHide: true },
       (error, stdout, stderr) => {
         if (error) {
@@ -464,7 +496,7 @@ ipcMain.handle('admin:run-restore-on-server', async (_evt, rawOpts) => {
     `__rc=$?; rm -f ${remoteInbox} || true; exit $__rc`;
 
   const sshResult = await new Promise((resolve) => {
-    const child = spawn('ssh', [server, remoteCommand], {
+    const child = spawn('ssh', ['--', server, remoteCommand], {
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -596,7 +628,7 @@ function createWindow() {
       sandbox: true,
       preload: path.join(__dirname, 'preload.cjs'),
     },
-    title: 'Hafez Way Admin',
+    title: 'HafezWayDashboard',
     show: false,
   });
 
@@ -610,8 +642,20 @@ function createWindow() {
   }
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (isSafeHttpUrl(url)) {
+      void shell.openExternal(url);
+    }
     return { action: 'deny' };
+  });
+
+  win.webContents.on('will-navigate', (event, url) => {
+    const allowedOrigin = useViteDevServer ? 'http://localhost:5173' : null;
+    if (allowedOrigin && url.startsWith(allowedOrigin)) return;
+    if (!useViteDevServer && url.startsWith('file://')) return;
+    event.preventDefault();
+    if (isSafeHttpUrl(url)) {
+      void shell.openExternal(url);
+    }
   });
 
   return win;
@@ -691,10 +735,10 @@ function setupAutoUpdater(win) {
     if (process.platform === 'darwin') {
       if (!ver) return `${base}/latest-mac.yml`;
       const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
-      return `${base}/Hafez-Way-Admin-${ver}-${arch}.dmg`;
+      return `${base}/HafezWayDashboard-${ver}-${arch}.dmg`;
     }
     if (!ver) return `${base}/latest.yml`;
-    return `${base}/Hafez-Way-Admin-Setup-${ver}.exe`;
+    return `${base}/HafezWayDashboard-Setup-${ver}.exe`;
   };
 
   ipcMain.handle('admin:download-update', async (_event, version) => {
@@ -704,11 +748,11 @@ function setupAutoUpdater(win) {
     const fileName =
       process.platform === 'darwin'
         ? ver
-          ? `Hafez-Way-Admin-${ver}-${arch}.dmg`
-          : `Hafez-Way-Admin-${arch}.dmg`
+          ? `HafezWayDashboard-${ver}-${arch}.dmg`
+          : `HafezWayDashboard-${arch}.dmg`
         : ver
-          ? `Hafez-Way-Admin-Setup-${ver}.exe`
-          : 'Hafez-Way-Admin-Setup.exe';
+          ? `HafezWayDashboard-Setup-${ver}.exe`
+          : 'HafezWayDashboard-Setup.exe';
     try {
       const destPath = await downloadUrlToDownloads(url, fileName, (progress) => {
         sendToWindows('admin:update-download-progress', {
@@ -741,8 +785,15 @@ function setupAutoUpdater(win) {
 
   ipcMain.handle('admin:launch-installer-and-quit', async (_event, installerPath) => {
     const filePath = typeof installerPath === 'string' ? installerPath.trim() : '';
-    if (!filePath || !fs.existsSync(filePath)) {
-      return { ok: false, error: 'Installer file not found' };
+    const downloadsDir = app.getPath('downloads');
+    const ext = path.extname(filePath).toLowerCase();
+    if (
+      !filePath ||
+      !isPathInsideDir(filePath, downloadsDir) ||
+      !ALLOWED_INSTALLER_EXTS.has(ext) ||
+      !fs.existsSync(filePath)
+    ) {
+      return { ok: false, error: 'Invalid or missing installer file' };
     }
     try {
       await shell.openPath(filePath);
@@ -757,13 +808,16 @@ function setupAutoUpdater(win) {
 
   ipcMain.handle('admin:open-latest-release-page', async (_event, version) => {
     const url = serverInstallerUrl(version);
+    if (!isSafeHttpUrl(url)) {
+      return { ok: false, error: 'Invalid release URL' };
+    }
     await shell.openExternal(url);
     return { ok: true, url };
   });
 
   ipcMain.handle('admin:open-external-url', async (_event, url) => {
     const target = typeof url === 'string' ? url.trim() : '';
-    if (!/^https?:\/\//i.test(target)) {
+    if (!isSafeHttpUrl(target)) {
       return { ok: false, error: 'Invalid URL' };
     }
     await shell.openExternal(target);
@@ -814,7 +868,29 @@ function setupAutoUpdater(win) {
   }, 4000);
 }
 
+const ALLOWED_PERMISSIONS = new Set(['media', 'clipboard-sanitized-write']);
+
+function setupSessionSecurity() {
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(ALLOWED_PERMISSIONS.has(permission));
+  });
+
+  if (!useViteDevServer) {
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      callback({
+        responseHeaders: {
+          ...details.responseHeaders,
+          'Content-Security-Policy': [
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; media-src 'self' data: blob: https: http:; font-src 'self' data:; connect-src 'self' https: http: ws: wss:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';",
+          ],
+        },
+      });
+    });
+  }
+}
+
 app.whenReady().then(() => {
+  setupSessionSecurity();
   setupMacMenu();
   const win = createWindow();
   setupAutoUpdater(win);

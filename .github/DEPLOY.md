@@ -1,15 +1,25 @@
 # CI (GitHub Actions)
 
-## Pull requests / every push
+## Pull requests / every push (including `master`)
 - Install, lint, Vite build
+- **Does not** bump the version, publish installers, or sync the server
 
-## Push to `master` (or manual **workflow_dispatch**)
+## Manual release (**workflow_dispatch** on `master` only)
+Start this only when you want a new installer:
+1. GitHub → **Actions** → **CI** → **Run workflow**
+2. Choose branch **`master`**
+3. Pick target: `both`, `windows`, or `macos`
+4. Run workflow
+
+Then the job:
 1. Bump `package.json` patch version from the latest `master` tip, commit with `[skip ci]`, and push (retries on non-fast-forward if master moved)
 2. Build Windows installers on `windows-latest`
-3. Publish a **GitHub Release** (`electron-builder --publish always`) with:
-   - `Hafez Way Admin Setup x.y.z.exe` (installer)
-   - `latest.yml` (used by **electron-updater**)
-   - `.blockmap` (for differential updates)
+3. Publish a **GitHub Release** (`electron-builder --publish always`) with only the files the app uses:
+   - `HafezWayDashboard-Setup-x.y.z.exe` (Windows installer)
+   - `HafezWayDashboard-Setup-x.y.z.exe.blockmap` and `latest.yml` (Windows updater / server mirror)
+   - `HafezWayDashboard-x.y.z-arm64.dmg` and `HafezWayDashboard-x.y.z-x64.dmg` (macOS installers)
+   - `latest-mac.yml` (macOS updater)
+   ZIP archives and extra `.dmg.blockmap` files are not published.
 4. Optionally mirror the release onto `hafezway.com` via `POST /api/desktop-updates/sync-ci` when `DESKTOP_UPDATES_SYNC_SECRET` is set
 
 Uses the built-in `GITHUB_TOKEN` (`permissions: contents: write`). No personal `GH_TOKEN` secret is required for Actions.
@@ -19,7 +29,7 @@ Uses the built-in `GITHUB_TOKEN` (`permissions: contents: write`). No personal `
 2. When an update is available, the dashboard asks the API host to **download that release from GitHub onto the server** and keep the newest **4** copies (current + 3 previous); older files are deleted.
 3. In-app download uses the mirrored file on the server (with a progress bar).
 4. **Logs & system → Server**: list mirrored versions and **copy the shareable page** (progress + completion notice):
-   `https://hafezway.com/api/desktop-updates/download/Hafez-Way-Admin-Setup-X.Y.Z.exe`
+   `https://hafezway.com/api/desktop-updates/download/HafezWayDashboard-Setup-X.Y.Z.exe`
    Opening the raw `/files/…exe` URL in a browser redirects to that page.
 5. Optional nginx alias: `/downloads/admin/` → `/var/www/hafezway-downloads/admin/`
 

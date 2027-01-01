@@ -12,7 +12,7 @@ const owner = publish.owner || 'emkc0078';
 const repo = publish.repo || 'desktop-hafezWay';
 const version = pkg.version;
 const tag = `v${version}`;
-const setupFile = `Hafez-Way-Admin-Setup-${version}.exe`;
+const setupFile = `HafezWayDashboard-Setup-${version}.exe`;
 
 const githubSetup = `https://github.com/${owner}/${repo}/releases/download/${tag}/${setupFile}`;
 const serverSetup = `https://hafezway.com/api/desktop-updates/files/${setupFile}`;

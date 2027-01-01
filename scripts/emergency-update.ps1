@@ -1,5 +1,5 @@
 # ====================================================================
-# Hafez Way Admin - Emergency Manual Update & Extraction Script
+# HafezWayDashboard - Emergency Manual Update & Extraction Script
 # سكريبت الطوارئ لتحديث الداشبورد وفك الضغط واستبدال الملفات مباشرة
 # ====================================================================
 
@@ -12,29 +12,32 @@ $ErrorActionPreference = "Stop"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "   حافظ وي - سكريبت التحديث الطارئ واستبدال الملفات" -ForegroundColor Yellow
-Write-Host "   Hafez Way Admin - Emergency Direct Update Script" -ForegroundColor Yellow
+Write-Host "   HafezWayDashboard - Emergency Direct Update Script" -ForegroundColor Yellow
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host ""
 
 # 1. Force-kill running instances
 Write-Host "[1/5] جاري إغلاق أي عمليات جارية للبرنامج..." -ForegroundColor Cyan
-Write-Host "      Closing any running instances of Hafez Way Admin..." -ForegroundColor Gray
+Write-Host "      Closing any running instances of HafezWayDashboard..." -ForegroundColor Gray
 
-$processNames = @("Hafez Way Admin", "Hafez Way Admin Setup", "Hafez-Way-Admin-Setup", "desktop-hafezway-admin")
+$processNames = @("HafezWayDashboard", "HafezWayDashboard Setup", "HafezWayDashboard-Setup", "Hafez Way Admin", "Hafez Way Admin Setup", "Hafez-Way-Admin-Setup", "desktop-hafezway-admin")
 foreach ($proc in $processNames) {
     Get-Process -Name $proc -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 # Also taskkill by image name to ensure complete termination of process tree
+Start-Process -FilePath "taskkill.exe" -ArgumentList "/F /T /IM `"HafezWayDashboard.exe`"" -WindowStyle Hidden -Wait -ErrorAction SilentlyContinue 2>$null
 Start-Process -FilePath "taskkill.exe" -ArgumentList "/F /T /IM `"Hafez Way Admin.exe`"" -WindowStyle Hidden -Wait -ErrorAction SilentlyContinue 2>$null
 Start-Sleep -Seconds 1
 Write-Host "      ✓ تم إغلاق البرنامج وتحرير الملفات." -ForegroundColor Green
 
 # 2. Determine target install directory
 Write-Host "[2/5] تحديد مجلد تثبيت البرنامج..." -ForegroundColor Cyan
-$installDir = "$env:LOCALAPPDATA\Programs\desktop-hafezway-admin"
+$installDir = "$env:LOCALAPPDATA\Programs\HafezWayDashboard"
 if (-not (Test-Path $installDir)) {
     if (Test-Path "$env:LOCALAPPDATA\Programs\Hafez Way Admin") {
         $installDir = "$env:LOCALAPPDATA\Programs\Hafez Way Admin"
+    } elseif (Test-Path "$env:LOCALAPPDATA\Programs\desktop-hafezway-admin") {
+        $installDir = "$env:LOCALAPPDATA\Programs\desktop-hafezway-admin"
     } else {
         New-Item -ItemType Directory -Path $installDir -Force | Out-Null
     }
@@ -52,7 +55,7 @@ if (-not $InstallerPath -or -not (Test-Path $InstallerPath)) {
     $candidate = $null
     foreach ($dir in $searchDirs) {
         if ($dir -and (Test-Path $dir)) {
-            $found = Get-ChildItem -Path $dir -Filter "*Hafez*Admin*Setup*.exe" -File -ErrorAction SilentlyContinue |
+            $found = Get-ChildItem -Path $dir -Filter "*Hafez*Setup*.exe" -File -ErrorAction SilentlyContinue |
                      Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($found) {
                 $candidate = $found.FullName
@@ -171,7 +174,11 @@ if (Test-Path $tempExtract) {
 
 # 5. Launch the application
 Write-Host "[5/5] تشغيل البرنامج بالإصدار الجديد..." -ForegroundColor Cyan
-$mainExe = Join-Path $installDir "Hafez Way Admin.exe"
+$mainExe = Join-Path $installDir "HafezWayDashboard.exe"
+if (-not (Test-Path $mainExe)) {
+    $legacyExe = Join-Path $installDir "Hafez Way Admin.exe"
+    if (Test-Path $legacyExe) { $mainExe = $legacyExe }
+}
 if (Test-Path $mainExe) {
     Start-Process -FilePath $mainExe
     Write-Host ""

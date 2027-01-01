@@ -1,10 +1,10 @@
 @echo off
 setlocal enabledelayedexpansion
 chcp 65001 >nul
-title Hafez Way Admin - Emergency Direct Update / تحديث الطوارئ
+title HafezWayDashboard - Emergency Direct Update / تحديث الطوارئ
 
 echo ========================================================
-echo   Hafez Way Admin - Emergency Direct Update Script
+echo   HafezWayDashboard - Emergency Direct Update Script
 echo   تحديث الطوارئ واستبدال الملفات مباشرة - حافظ وي
 echo ========================================================
 echo.

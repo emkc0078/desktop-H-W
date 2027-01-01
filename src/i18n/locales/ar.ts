@@ -39,7 +39,7 @@ export const ar: TranslationTree = {
     ar: 'العربية',
   },
   nav: {
-    brand: 'حافظ واي · لوحة الإدارة',
+    brand: 'HafezWayDashboard',
     version: 'الإصدار {version}',
     adminDashboard: 'لوحة التحكم',
     finance: 'المالية',

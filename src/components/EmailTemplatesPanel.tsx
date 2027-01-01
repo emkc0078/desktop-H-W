@@ -48,7 +48,7 @@ function EmailPreviewFrame({ title, html }: { title: string; html: string }) {
       title={title}
       className="h-full w-full rounded-lg border border-gray-200 bg-[#F9FAFB] dark:border-gray-600"
       src={url}
-      sandbox="allow-same-origin"
+      sandbox=""
     />
   );
 }
