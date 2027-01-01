@@ -39,7 +39,7 @@ export const en: TranslationTree = {
     ar: 'العربية',
   },
   nav: {
-    brand: 'Hafez Way · Desktop admin',
+    brand: 'HafezWayDashboard',
     version: 'v{version}',
     adminDashboard: 'Admin dashboard',
     finance: 'Finance',

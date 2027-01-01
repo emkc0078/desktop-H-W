@@ -1,5 +1,12 @@
 /** Server-mirrored desktop admin installers (backed by GitHub, served from hafezway). */
 
+export type DesktopMacArchAsset = {
+  file: string;
+  url: string;
+  shareUrl: string;
+  bytes: number;
+};
+
 export type DesktopUpdateVersionRow = {
   version: string;
   setupFile: string;
@@ -9,6 +16,10 @@ export type DesktopUpdateVersionRow = {
   bytes: number;
   updatedAt: string;
   isLatest: boolean;
+  mac?: {
+    arm64?: DesktopMacArchAsset;
+    x64?: DesktopMacArchAsset;
+  };
 };
 
 export type DesktopUpdateMirrorStatus = {
@@ -18,6 +29,11 @@ export type DesktopUpdateMirrorStatus = {
   setupUrl: string | null;
   shareUrl?: string | null;
   latestYmlUrl: string | null;
+  latestMacYmlUrl?: string | null;
+  mac?: {
+    arm64?: DesktopMacArchAsset;
+    x64?: DesktopMacArchAsset;
+  };
   publicBase: string;
   shareBase?: string;
   versions?: DesktopUpdateVersionRow[];
@@ -39,7 +55,7 @@ export function installerDownloadUrl(serverUrl: string, version?: string): strin
   const ver = normalizeUpdateVersion(version);
   const base = desktopUpdatesApiBase(serverUrl);
   if (!ver) return `${base}/files/latest.yml`;
-  return `${base}/files/Hafez-Way-Admin-Setup-${ver}.exe`;
+  return `${base}/files/HafezWayDashboard-Setup-${ver}.exe`;
 }
 
 /** Shareable browser page (progress bar + completion notice). */
@@ -49,7 +65,7 @@ export function installerShareUrl(serverUrl: string, versionOrFile?: string): st
   if (!raw) return `${base}/download/`;
   if (/\.exe$/i.test(raw)) return `${base}/download/${raw}`;
   const ver = normalizeUpdateVersion(raw);
-  return `${base}/download/Hafez-Way-Admin-Setup-${ver}.exe`;
+  return `${base}/download/HafezWayDashboard-Setup-${ver}.exe`;
 }
 
 export function versionShareUrl(
@@ -113,6 +129,10 @@ export async function resolveMirroredInstaller(options: {
   preferredVersion?: string;
   /** When true (dev preview), always sync/download latest on the server. */
   useLatest?: boolean;
+  /** Electron process.platform ('darwin' | 'win32' | ...) */
+  platform?: string;
+  /** Electron process.arch ('arm64' | 'x64' | ...) */
+  arch?: string;
 }): Promise<{
   version: string;
   setupFile: string;
@@ -144,8 +164,38 @@ export async function resolveMirroredInstaller(options: {
     }
   }
 
-  if (!mirror?.setupUrl || !mirror.setupFile || !mirror.version) {
+  if (!mirror?.version) {
     throw syncError || new Error('No installer is mirrored on the server yet.');
+  }
+
+  const isMac =
+    options.platform === 'darwin' ||
+    (!options.platform &&
+      typeof navigator !== 'undefined' &&
+      /mac/i.test(navigator.platform || navigator.userAgent));
+
+  if (isMac) {
+    const targetRow =
+      mirror.versions?.find((v) => v.version === mirror?.version) ?? mirror.versions?.[0];
+    const macAssets = targetRow?.mac ?? mirror.mac;
+    const preferredArch = options.arch === 'x64' ? 'x64' : 'arm64';
+    const macAsset =
+      macAssets?.[preferredArch] ?? macAssets?.arm64 ?? macAssets?.x64;
+    if (macAsset?.url && macAsset.file) {
+      return {
+        version: mirror.version,
+        setupFile: macAsset.file,
+        setupUrl: macAsset.url,
+        bytes: macAsset.bytes ?? 0,
+      };
+    }
+    throw new Error(
+      `No macOS (.dmg) installer is available for v${mirror.version} yet.`,
+    );
+  }
+
+  if (!mirror.setupUrl || !mirror.setupFile) {
+    throw syncError || new Error('No Windows installer is mirrored on the server yet.');
   }
 
   // If a specific version was requested but only another copy exists, still download what we have

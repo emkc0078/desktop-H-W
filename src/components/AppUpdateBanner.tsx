@@ -264,6 +264,8 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
         adminToken,
         preferredVersion: info.version,
         useLatest: Boolean(info.simulated),
+        platform: bridge?.platform,
+        arch: bridge?.arch,
       });
       syncedVersionRef.current = mirrored.version;
       const downloadInfo: UpdateInfo = {
@@ -296,7 +298,7 @@ export function AppUpdateProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       setStatus({ kind: 'error', message: (e as Error).message, info });
     }
-  }, [adminToken, downloadInstaller, info, serverUrl]);
+  }, [adminToken, bridge?.arch, bridge?.platform, downloadInstaller, info, serverUrl]);
 
   const install = useCallback(async () => {
     if (!info) return;

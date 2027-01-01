@@ -71,12 +71,11 @@ jobs:
           retention-days: 3
 
   # Bumps version once and creates the GitHub Release before parallel Windows/macOS builds.
+  # Release is manual only: merge/push to master runs CI, then you start workflow_dispatch when you want a build.
   prepare-release:
     name: Prepare Release
     needs: build
-    if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -132,7 +131,7 @@ jobs:
           VERSION="$(node -p "require('./package.json').version")"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      # electron-builder uploads multiple assets (.exe/.dmg/.zip/.blockmap). Creating the
+      # electron-builder uploads installer assets (.exe/.dmg/.blockmap/.yml). Creating the
       # release beforehand prevents 422 tag_name already_exists race conditions.
       - name: Create GitHub release
         shell: bash
@@ -147,7 +146,7 @@ jobs:
           else
             gh release create "$TAG" \
               --title "$VERSION" \
-              --notes "Hafez Way Admin ${VERSION}" \
+              --notes "HafezWayDashboard ${VERSION}" \
               --latest
           fi
 
@@ -156,9 +155,8 @@ jobs:
     name: Release Windows
     needs: prepare-release
     if: >-
-      github.event_name == 'push' ||
-      github.event.inputs.target == 'both' ||
-      github.event.inputs.target == 'windows'
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.target == 'both' || github.event.inputs.target == 'windows')
     runs-on: windows-latest
     timeout-minutes: 60
     permissions:
@@ -197,14 +195,13 @@ jobs:
       # Do not upload `release/` as an Actions artifact — electron-builder already
       # publishes installers to the GitHub Release, and duplicate artifacts hit storage quota.
 
-  # Packages + publishes macOS DMG & ZIP to the GitHub Release.
+  # Packages + publishes macOS DMG installers to the GitHub Release.
   release-macos:
     name: Release macOS
     needs: prepare-release
     if: >-
-      github.event_name == 'push' ||
-      github.event.inputs.target == 'both' ||
-      github.event.inputs.target == 'macos'
+      github.event_name == 'workflow_dispatch' &&
+      (github.event.inputs.target == 'both' || github.event.inputs.target == 'macos')
     runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     timeout-minutes: 60
     permissions:
@@ -231,17 +228,47 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
-      - name: Build + publish macOS DMG & ZIP
+      - name: Build + publish macOS DMG
         run: npx electron-builder --mac --arm64 --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
 
+  # Drop zip / extra blockmaps if a builder run still uploads them.
+  prune-release-assets:
+    name: Prune unused release assets
+    needs: [prepare-release, release-windows, release-macos]
+    if: >-
+      !cancelled() &&
+      (needs.release-windows.result == 'success' || needs.release-macos.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Delete unused GitHub Release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}"
+          mapfile -t ASSETS < <(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for name in "${ASSETS[@]}"; do
+            case "$name" in
+              *.zip|*.zip.blockmap|*.dmg.blockmap)
+                echo "Deleting unused asset: $name"
+                gh release delete-asset "$TAG" "$name" --yes
+                ;;
+            esac
+          done
+
   # Mirror the installer onto hafezway.com and delete older copies on the server.
   # Requires DESKTOP_UPDATES_SYNC_SECRET in this repo and on the API host .env.
   sync-server:
     name: Sync installer to API host
-    needs: [prepare-release, release-windows, release-macos]
+    needs: [prepare-release, release-windows, release-macos, prune-release-assets]
     if: >-
       !cancelled() &&
       (needs.release-windows.result == 'success' || needs.release-macos.result == 'success')
