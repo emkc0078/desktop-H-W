@@ -9,23 +9,61 @@
     @apply h-full min-h-0;
   }
   body {
-    @apply bg-surface-background text-text-primary antialiased dark:bg-gray-950 dark:text-gray-100;
-    background-image: radial-gradient(
-      ellipse 120% 80% at 50% -20%,
-      rgb(210 244 224 / 0.55),
-      transparent 55%
-    );
+    @apply bg-[#F4F7F6] text-text-primary antialiased dark:bg-[#0A0F14] dark:text-gray-100;
+    background-image:
+      radial-gradient(ellipse 90% 55% at 50% -18%, rgb(18 183 106 / 0.12), transparent 58%),
+      radial-gradient(ellipse 60% 45% at 100% 0%, rgb(234 170 8 / 0.06), transparent 50%);
+    background-attachment: fixed;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
   .dark body {
-    background-image: radial-gradient(
-      ellipse 100% 60% at 50% -15%,
-      rgb(18 183 106 / 0.08),
-      transparent 50%
-    );
+    background-image:
+      radial-gradient(ellipse 90% 55% at 50% -18%, rgb(18 183 106 / 0.12), transparent 55%),
+      radial-gradient(ellipse 55% 40% at 100% 0%, rgb(56 189 248 / 0.06), transparent 50%);
   }
   html[dir='rtl'] body {
-    font-family: system-ui, 'Segoe UI', Tahoma, 'Noto Sans Arabic', 'Arabic UI Display', sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Arabic', 'Segoe UI', 'Noto Sans Arabic', Tahoma, sans-serif;
   }
+  html[dir='ltr'] body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  }
+}
+
+@keyframes admin-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.admin-animate-in {
+  animation: admin-fade-up 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Refined global thin scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(156 163 175 / 0.45);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(107 114 128 / 0.65);
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgb(75 85 99 / 0.55);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgb(107 114 128 / 0.75);
 }
 
 /* Design tokens are light-mode colors; remap for readable contrast on dark surfaces */
@@ -107,32 +145,32 @@ html[dir='rtl'] .rtl-flip-row {
 
 /* Dashboard tables — soft stripes + brand hover */
 .admin-striped-table .admin-data-table thead tr {
-  background-color: rgb(249 250 251);
+  background-color: rgb(248 250 252);
 }
 .admin-striped-table .admin-data-table tbody tr {
-  border-bottom: 1px solid rgb(243 244 246);
-  transition: background-color 0.12s ease;
+  border-bottom: 1px solid rgb(241 245 249);
+  transition: background-color 0.14s ease;
 }
 .admin-striped-table .admin-data-table tbody tr:nth-child(odd) {
   background-color: rgb(255 255 255);
 }
 .admin-striped-table .admin-data-table tbody tr:nth-child(even) {
-  background-color: rgb(249 250 251);
+  background-color: rgb(248 250 252 / 0.75);
 }
 .admin-striped-table .admin-data-table tbody tr:hover {
-  background-color: rgb(236 253 245);
+  background-color: rgb(236 253 245 / 0.9);
 }
 .dark .admin-striped-table .admin-data-table thead tr {
-  background-color: rgb(17 24 39);
+  background-color: rgb(15 23 42 / 0.9);
 }
 .dark .admin-striped-table .admin-data-table tbody tr {
-  border-bottom-color: rgb(55 65 81);
+  border-bottom-color: rgb(30 41 59 / 0.9);
 }
 .dark .admin-striped-table .admin-data-table tbody tr:nth-child(odd) {
-  background-color: rgb(31 41 55 / 0.55);
+  background-color: rgb(17 24 39 / 0.65);
 }
 .dark .admin-striped-table .admin-data-table tbody tr:nth-child(even) {
-  background-color: rgb(17 24 39 / 0.7);
+  background-color: rgb(15 23 42 / 0.75);
 }
 .dark .admin-striped-table .admin-data-table tbody tr:hover {
   background-color: rgb(6 78 59 / 0.35);

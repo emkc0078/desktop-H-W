@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAdminSettings } from '@/context/AdminSettingsContext';
 import { useT } from '@/context/LocaleContext';
 import { Btn, Card, MessageBanner } from '@/components/ui';
+import { useAppUpdate } from '@/components/AppUpdateBanner';
 import { isAdminSessionExpiredError } from '@/utils/adminSession';
 import {
   desktopUpdatesApiBase,
@@ -28,6 +29,12 @@ function formatDate(iso: string): string {
 export function DesktopUpdatesPanel() {
   const t = useT();
   const { serverUrl, adminToken } = useAdminSettings();
+  const {
+    reportDownloadStart,
+    reportDownloadProgress,
+    reportDownloadComplete,
+    reportDownloadError,
+  } = useAppUpdate();
   const [status, setStatus] = useState<DesktopUpdateMirrorStatus | null>(null);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(
     null,
@@ -118,33 +125,47 @@ export function DesktopUpdatesPanel() {
         transferred: 0,
         total: row.bytes,
       });
+      reportDownloadStart(row.version, row.bytes);
       try {
-        await downloadInstallerWithProgress({
+        const result = await downloadInstallerWithProgress({
           url: row.setupUrl,
           fileName: row.setupFile,
           onProgress: (progress) => {
-            setDownloadProgress({
+            const total = progress.total || row.bytes || 0;
+            const percent =
+              total > 0 ? Math.min(100, (progress.transferred / total) * 100) : progress.percent;
+            const next = {
               version: row.version,
-              percent: progress.percent,
+              percent,
               transferred: progress.transferred,
-              total: progress.total || row.bytes,
+              total,
+            };
+            setDownloadProgress(next);
+            reportDownloadProgress(row.version, {
+              percent,
+              transferred: progress.transferred,
+              total,
             });
           },
         });
+        reportDownloadComplete(row.version, result.path, result.mode === 'browser');
         setMessage({
           text: t('desktopUpdates.downloadDone', { version: row.version }),
           type: 'success',
         });
       } catch (error) {
+        const errMsg =
+          error instanceof Error ? error.message : t('desktopUpdates.downloadFailed');
+        reportDownloadError(row.version, errMsg);
         setMessage({
-          text: error instanceof Error ? error.message : t('desktopUpdates.downloadFailed'),
+          text: errMsg,
           type: 'error',
         });
       } finally {
         setDownloadProgress(null);
       }
     },
-    [t],
+    [reportDownloadComplete, reportDownloadError, reportDownloadProgress, reportDownloadStart, t],
   );
 
   if (!adminToken) {

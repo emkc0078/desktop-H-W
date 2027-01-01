@@ -7,6 +7,8 @@ function subscribe(channel, listener) {
 }
 
 contextBridge.exposeInMainWorld('hafezwayAdmin', {
+  platform: process.platform,
+  arch: process.arch,
   getDownloadsPath: () => ipcRenderer.invoke('admin:get-downloads-path'),
   openDownloadsFolder: () => ipcRenderer.invoke('admin:open-downloads-folder'),
   getLocalBackupsPath: () => ipcRenderer.invoke('admin:get-local-backups-path'),

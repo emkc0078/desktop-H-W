@@ -2,9 +2,9 @@ import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { useT } from '@/context/LocaleContext';
 
 const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-900';
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/45 focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-950';
 
-const controlBase = `rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-text-primary shadow-sm transition placeholder:text-text-muted focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/25 dark:border-gray-600 dark:bg-gray-950 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-brand-primary dark:focus:ring-brand-primary/30 ${focusRing}`;
+const controlBase = `rounded-xl border border-gray-200/95 bg-white px-3.5 py-2 text-sm text-text-primary shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition duration-150 placeholder:text-text-muted/80 hover:border-gray-300 focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 dark:border-gray-700/90 dark:bg-gray-900/90 dark:text-gray-100 dark:placeholder:text-gray-500 dark:hover:border-gray-600 dark:focus:border-brand-primary dark:focus:ring-brand-primary/25 ${focusRing}`;
 /** Full-width controls for stacked form fields (inputs/textareas). */
 const controlBlock = `w-full ${controlBase}`;
 /** Compact controls for toolbars — avoid w-full so flex selects don't overlap each other. */
@@ -29,18 +29,20 @@ export function Card({
   const hasHeader = title != null || description != null || actions != null;
   return (
     <div
-      className={`rounded-xl border border-gray-200/90 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800/95 ${className}`}
+      className={`rounded-2xl border border-gray-200/80 bg-white/95 shadow-[0_1px_3px_rgba(16,24,40,0.05),0_1px_2px_rgba(16,24,40,0.03)] backdrop-blur-sm transition-shadow dark:border-gray-800/90 dark:bg-gray-900/85 dark:shadow-[0_1px_3px_rgba(0,0,0,0.35)] ${className}`}
     >
       {hasHeader ? (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 px-4 py-3.5 dark:border-gray-700/80 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100/90 px-5 py-4 dark:border-gray-800/90 sm:px-6">
           <div className="min-w-0">
             {title != null ? (
-              <h2 className="text-base font-semibold tracking-tight text-text-primary dark:text-gray-100">
+              <h2 className="text-[15px] font-semibold tracking-tight text-text-primary dark:text-gray-50 sm:text-base">
                 {title}
               </h2>
             ) : null}
             {description != null ? (
-              <p className="mt-0.5 text-sm text-text-muted dark:text-gray-400">{description}</p>
+              <p className="mt-0.5 text-xs text-text-muted dark:text-gray-400 sm:text-sm">
+                {description}
+              </p>
             ) : null}
           </div>
           {actions != null ? (
@@ -48,7 +50,7 @@ export function Card({
           ) : null}
         </div>
       ) : null}
-      <div className={padded ? 'p-4 sm:p-5' : ''}>{children}</div>
+      <div className={padded ? 'p-5 sm:p-6' : ''}>{children}</div>
     </div>
   );
 }
@@ -65,15 +67,15 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div
-      className={`flex flex-wrap items-start justify-between gap-3 ${className}`}
-    >
+    <div className={`flex flex-wrap items-center justify-between gap-3 ${className}`}>
       <div className="min-w-0">
-        <h1 className="text-lg font-semibold tracking-tight text-text-primary dark:text-gray-100 sm:text-xl">
+        <h1 className="text-lg font-bold tracking-tight text-text-primary dark:text-gray-50 sm:text-xl">
           {title}
         </h1>
         {description != null ? (
-          <p className="mt-1 text-sm text-text-muted dark:text-gray-400">{description}</p>
+          <p className="mt-0.5 text-xs text-text-muted dark:text-gray-400 sm:text-sm">
+            {description}
+          </p>
         ) : null}
       </div>
       {actions != null ? (
@@ -92,7 +94,7 @@ export function Toolbar({
 }) {
   return (
     <div
-      className={`flex flex-wrap items-center gap-2 rounded-xl border border-gray-200/80 bg-gray-50/80 p-3 dark:border-gray-700 dark:bg-gray-900/50 sm:gap-3 ${className}`}
+      className={`flex flex-wrap items-center gap-2.5 rounded-xl border border-gray-200/75 bg-gray-50/85 p-3 dark:border-gray-800 dark:bg-gray-950/60 sm:gap-3 ${className}`}
     >
       {children}
     </div>
@@ -110,28 +112,28 @@ export function Btn({
 }) {
   const v =
     variant === 'primary'
-      ? 'bg-brand-primary text-white shadow-sm hover:bg-brand-primaryDark'
+      ? 'bg-gradient-to-b from-brand-primary to-brand-primaryDark text-white shadow-sm shadow-brand-primary/20 hover:brightness-105'
       : variant === 'secondary'
-        ? 'border border-gray-300 bg-white text-gray-900 shadow-sm hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:hover:bg-gray-600'
+        ? 'border border-gray-200/95 bg-white text-gray-800 shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800/90 dark:text-gray-100 dark:hover:border-gray-600 dark:hover:bg-gray-700/90'
         : variant === 'success'
-          ? 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700'
+          ? 'bg-gradient-to-b from-emerald-500 to-emerald-600 text-white shadow-sm shadow-emerald-600/20 hover:brightness-105'
           : variant === 'warning'
-            ? 'bg-amber-500 text-gray-900 shadow-sm hover:bg-amber-600'
+            ? 'bg-gradient-to-b from-amber-400 to-amber-500 text-gray-950 shadow-sm shadow-amber-500/20 hover:brightness-105'
             : variant === 'danger'
-              ? 'bg-red-600 text-white shadow-sm hover:bg-red-700'
+              ? 'bg-gradient-to-b from-red-500 to-red-600 text-white shadow-sm shadow-red-600/20 hover:brightness-105'
               : variant === 'ghost'
-                ? 'bg-transparent text-text-secondary hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
-                : 'bg-sky-600 text-white shadow-sm hover:bg-sky-700';
+                ? 'bg-transparent text-text-secondary hover:bg-gray-100/90 hover:text-text-primary dark:text-gray-300 dark:hover:bg-gray-800/90 dark:hover:text-white'
+                : 'bg-gradient-to-b from-sky-500 to-sky-600 text-white shadow-sm shadow-sky-600/20 hover:brightness-105';
   const s =
     size === 'sm'
-      ? 'rounded-md px-2.5 py-1.5 text-xs'
+      ? 'rounded-lg px-2.5 py-1.5 text-xs'
       : size === 'lg'
-        ? 'rounded-lg px-4 py-2.5 text-sm'
-        : 'rounded-lg px-3 py-2 text-sm';
+        ? 'rounded-xl px-4 py-2.5 text-sm'
+        : 'rounded-xl px-3.5 py-2 text-sm';
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${focusRing} ${v} ${s} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 font-medium transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${focusRing} ${v} ${s} ${className}`}
       {...props}
     />
   );
@@ -147,21 +149,29 @@ export function MessageBanner({
   onDismiss?: () => void;
 }) {
   const t = useT();
-  const bg =
+  const styles =
     type === 'success'
-      ? 'bg-emerald-600'
+      ? 'border-emerald-500/30 bg-emerald-600 text-white shadow-emerald-900/25'
       : type === 'error'
-        ? 'bg-red-600'
-        : 'bg-sky-600';
+        ? 'border-red-500/30 bg-red-600 text-white shadow-red-900/25'
+        : 'border-sky-500/30 bg-sky-600 text-white shadow-sky-900/25';
   if (!text) return null;
   return (
     <div
-      className={`fixed bottom-6 left-1/2 z-50 max-w-lg -translate-x-1/2 rounded-xl px-4 py-3 text-sm text-white shadow-lg ${bg}`}
+      className={`admin-animate-in fixed bottom-6 left-1/2 z-50 max-w-lg -translate-x-1/2 rounded-2xl border px-4 py-3 text-sm font-medium shadow-xl backdrop-blur-md ${styles}`}
+      role="status"
     >
-      <div className="flex items-start justify-between gap-4">
-        <span>{text}</span>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-white/90" aria-hidden />
+          <span>{text}</span>
+        </div>
         {onDismiss && (
-          <button type="button" className="shrink-0 underline" onClick={onDismiss}>
+          <button
+            type="button"
+            className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-semibold hover:bg-white/25"
+            onClick={onDismiss}
+          >
             {t('common.dismiss')}
           </button>
         )}
@@ -190,7 +200,7 @@ export function Modal({
   const widthClass = maxWidthClass ?? (wide ? 'max-w-3xl' : 'max-w-lg');
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/60 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal
       onClick={(e) => {
@@ -198,22 +208,22 @@ export function Modal({
       }}
     >
       <div
-        className={`max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-gray-200/80 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800 ${widthClass}`}
+        className={`admin-animate-in max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-gray-200/80 bg-white shadow-2xl dark:border-gray-800 dark:bg-gray-900 ${widthClass}`}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gray-100 bg-white/95 px-5 py-4 backdrop-blur dark:border-gray-700 dark:bg-gray-800/95">
-          <h3 className="text-lg font-semibold tracking-tight text-text-primary dark:text-gray-100">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gray-100 bg-white/95 px-6 py-4 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95">
+          <h3 className="text-base font-semibold tracking-tight text-text-primary dark:text-gray-50 sm:text-lg">
             {title}
           </h3>
           <button
             type="button"
-            className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-xl leading-none text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200 ${focusRing}`}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-lg leading-none text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800 dark:hover:text-gray-200 ${focusRing}`}
             onClick={onClose}
             aria-label="Close"
           >
             ×
           </button>
         </div>
-        <div className="px-5 py-4">{children}</div>
+        <div className="px-6 py-5">{children}</div>
       </div>
     </div>
   );
@@ -230,7 +240,7 @@ export function Field({
 }) {
   return (
     <label className={`block text-sm ${className}`}>
-      <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-muted dark:text-gray-400">
+      <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-text-muted dark:text-gray-400">
         {label}
       </span>
       <div className="[&_input]:w-full [&_select]:w-full [&_textarea]:w-full">{children}</div>
@@ -269,14 +279,14 @@ export function TextArea({
 
 /** Shared table header cell classes (logical start alignment for LTR/RTL). */
 export const tableHeadClass =
-  'sticky top-0 z-[1] bg-gray-50/95 px-3 py-2.5 text-start text-xs font-semibold uppercase tracking-wide text-text-muted backdrop-blur dark:bg-gray-900/95 dark:text-gray-400';
+  'sticky top-0 z-[1] bg-gray-50/95 px-3.5 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-text-muted backdrop-blur dark:bg-gray-950/95 dark:text-gray-400';
 
 /** Shared table body cell classes. */
-export const tableCellClass = 'min-w-0 px-3 py-2.5 text-start align-top text-sm';
+export const tableCellClass = 'min-w-0 px-3.5 py-3 text-start align-top text-sm';
 
 /** Compact chip/button used in dense action columns. */
 export const actionChipClass =
-  'inline-flex items-center rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-text-secondary shadow-sm transition hover:border-brand-primary/40 hover:bg-brand-secondary/40 hover:text-brand-primaryDark dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-brand-primary/50 dark:hover:bg-gray-700';
+  'inline-flex items-center rounded-lg border border-gray-200/90 bg-white px-2.5 py-1 text-xs font-medium text-text-secondary shadow-[0_1px_2px_rgba(16,24,40,0.03)] transition hover:border-brand-primary/45 hover:bg-brand-secondary/45 hover:text-brand-primaryDark dark:border-gray-700 dark:bg-gray-800/90 dark:text-gray-200 dark:hover:border-brand-primary/50 dark:hover:bg-gray-700';
 
 export function StatusPill({
   children,
@@ -288,15 +298,19 @@ export function StatusPill({
   className?: string;
 }) {
   const tones = {
-    neutral: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
-    success: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200',
-    warning: 'bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-100',
-    danger: 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-200',
-    info: 'bg-sky-50 text-sky-800 dark:bg-sky-950/40 dark:text-sky-100',
+    neutral:
+      'bg-gray-100 text-gray-700 ring-1 ring-inset ring-gray-200/80 dark:bg-gray-800 dark:text-gray-200 dark:ring-gray-700',
+    success:
+      'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/70',
+    warning:
+      'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200/80 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-800/70',
+    danger:
+      'bg-red-50 text-red-700 ring-1 ring-inset ring-red-200/80 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-800/70',
+    info: 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:ring-sky-800/70',
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${tones[tone]} ${className}`}
     >
       {children}
     </span>
@@ -311,7 +325,7 @@ export function TableShell({
 }: HTMLAttributes<HTMLDivElement> & { colWidths?: string[]; minWidth?: number | string }) {
   return (
     <div
-      className={`overflow-hidden rounded-xl border border-gray-200 dark:border-gray-600 ${
+      className={`overflow-hidden rounded-xl border border-gray-200/85 bg-white dark:border-gray-800 dark:bg-gray-900/60 ${
         minWidth != null ? 'overflow-x-auto' : 'overflow-x-hidden'
       } ${className}`}
     >

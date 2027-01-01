@@ -8,6 +8,16 @@ on:
     branches:
       - master
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Target platform to build and release'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - windows
+          - macos
 
 concurrency:
   group: desktop-${{ github.workflow }}-${{ github.ref }}
@@ -51,17 +61,19 @@ jobs:
           path: dist
           retention-days: 3
 
-  # Packages + publishes a GitHub Release so installed apps (electron-updater) see the new version.
-  release-windows:
-    name: Release Windows
+  # Bumps version once and creates the GitHub Release before parallel Windows/macOS builds.
+  prepare-release:
+    name: Prepare Release
     needs: build
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')
-    runs-on: windows-latest
-    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -76,10 +88,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install
-        run: npm ci
-
       - name: Bump version, commit, and push
+        id: bump
         shell: bash
         run: |
           set -euo pipefail
@@ -95,35 +105,33 @@ jobs:
             git add package.json
             if git diff --cached --quiet; then
               echo "No version change to commit"
-              exit 0
+              break
             fi
             HUSKY=0 git commit -m "chore: bump version for release [skip ci]"
             if git push origin HEAD:master; then
               echo "Pushed version bump on attempt ${attempt}"
-              exit 0
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "Failed to push version bump after retries"
+              exit 1
             fi
             echo "Push rejected (attempt ${attempt}); retrying from latest master..."
             sleep $((attempt * 3))
           done
-          echo "Failed to push version bump after retries"
-          exit 1
 
-      - name: Icons + Vite build
-        run: npm run icons && npm run build
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
-      # electron-builder uploads the .exe and the .blockmap together. Each upload
-      # creates the GitHub release if it is missing, so the second request dies
-      # with 422 tag_name already_exists. Create the release first; the build
-      # then only attaches files.
+      # electron-builder uploads multiple assets (.exe/.dmg/.zip/.blockmap). Creating the
+      # release beforehand prevents 422 tag_name already_exists race conditions.
       - name: Create GitHub release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.bump.outputs.version }}
         run: |
           set -euo pipefail
-          VERSION="$(node -p "require('./package.json').version")"
           TAG="v${VERSION}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --draft=false --latest --title "$VERSION"
@@ -134,7 +142,41 @@ jobs:
               --latest
           fi
 
-      - name: Build + publish GitHub Release
+  # Packages + publishes Windows installer to the GitHub Release.
+  release-windows:
+    name: Release Windows
+    needs: prepare-release
+    if: >-
+      github.event_name == 'push' ||
+      github.event.inputs.target == 'both' ||
+      github.event.inputs.target == 'windows'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout bumped master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Icons + Vite build
+        run: npm run icons && npm run build
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Build + publish Windows installer
         run: npx electron-builder --win --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -143,23 +185,72 @@ jobs:
       - name: Print release link
         run: node scripts/print-release-link.cjs
 
-      # Mirror the installer onto hafezway.com and delete older copies on the server.
-      # Requires DESKTOP_UPDATES_SYNC_SECRET in this repo and on the API host .env.
-      - name: Sync installer to API host
+      # Do not upload `release/` as an Actions artifact — electron-builder already
+      # publishes installers to the GitHub Release, and duplicate artifacts hit storage quota.
+
+  # Packages + publishes macOS DMG & ZIP to the GitHub Release.
+  release-macos:
+    name: Release macOS
+    needs: prepare-release
+    if: >-
+      github.event_name == 'push' ||
+      github.event.inputs.target == 'both' ||
+      github.event.inputs.target == 'macos'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout bumped master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Icons + Vite build
+        run: npm run icons && npm run build
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Build + publish macOS DMG & ZIP
+        run: npx electron-builder --mac --arm64 --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+  # Mirror the installer onto hafezway.com and delete older copies on the server.
+  # Requires DESKTOP_UPDATES_SYNC_SECRET in this repo and on the API host .env.
+  sync-server:
+    name: Sync installer to API host
+    needs: [prepare-release, release-windows, release-macos]
+    if: >-
+      !cancelled() &&
+      (needs.release-windows.result == 'success' || needs.release-macos.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Sync to API host
         shell: bash
         env:
           DESKTOP_UPDATES_SYNC_SECRET: ${{ secrets.DESKTOP_UPDATES_SYNC_SECRET }}
+          VERSION: ${{ needs.prepare-release.outputs.version }}
         run: |
           set -euo pipefail
           if [ -z "${DESKTOP_UPDATES_SYNC_SECRET:-}" ]; then
             echo "DESKTOP_UPDATES_SYNC_SECRET not set — skipping server mirror (dashboard sync still works)."
             exit 0
           fi
-          VERSION="$(node -p "require('./package.json').version")"
           curl -fsS -X POST "https://hafezway.com/api/desktop-updates/sync-ci" \
             -H "Content-Type: application/json" \
             -H "X-Desktop-Updates-Secret: ${DESKTOP_UPDATES_SYNC_SECRET}" \
             -d "{\"version\":\"${VERSION}\"}"
-
-      # Do not upload `release/` as an Actions artifact — electron-builder already
-      # publishes installers to the GitHub Release, and duplicate artifacts hit storage quota.

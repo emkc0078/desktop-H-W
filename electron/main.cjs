@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, dialog, net } = require('electron');
+const { app, BrowserWindow, Menu, shell, ipcMain, dialog, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -520,10 +520,70 @@ ipcMain.handle('admin:run-restore-on-server', async (_evt, rawOpts) => {
   };
 });
 
+function setupMacMenu() {
+  if (process.platform !== 'darwin') return;
+  const template = [
+    {
+      label: app.name,
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'pasteAndMatchStyle' },
+        { role: 'delete' },
+        { role: 'selectAll' },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    {
+      label: 'Window',
+      submenu: [{ role: 'minimize' }, { role: 'zoom' }, { type: 'separator' }, { role: 'front' }],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 function createWindow() {
   const iconPath = app.isPackaged
     ? path.join(process.resourcesPath, 'icon.png')
     : path.join(__dirname, '../build/icon.png');
+  if (process.platform === 'darwin' && app.dock && fs.existsSync(iconPath)) {
+    try {
+      app.dock.setIcon(iconPath);
+    } catch {
+      /* ignore dock icon errors */
+    }
+  }
   const win = new BrowserWindow({
     width: 1280,
     height: 840,
@@ -625,15 +685,30 @@ function setupAutoUpdater(win) {
 
   const serverInstallerUrl = (version) => {
     const ver = typeof version === 'string' ? version.trim().replace(/^v/i, '') : '';
-    const base = process.env.DESKTOP_UPDATES_PUBLIC_BASE || 'https://hafezway.com/api/desktop-updates/files';
-    if (!ver) return `${base.replace(/\/$/, '')}/latest.yml`;
-    return `${base.replace(/\/$/, '')}/Hafez-Way-Admin-Setup-${ver}.exe`;
+    const base = (
+      process.env.DESKTOP_UPDATES_PUBLIC_BASE || 'https://hafezway.com/api/desktop-updates/files'
+    ).replace(/\/$/, '');
+    if (process.platform === 'darwin') {
+      if (!ver) return `${base}/latest-mac.yml`;
+      const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+      return `${base}/Hafez-Way-Admin-${ver}-${arch}.dmg`;
+    }
+    if (!ver) return `${base}/latest.yml`;
+    return `${base}/Hafez-Way-Admin-Setup-${ver}.exe`;
   };
 
   ipcMain.handle('admin:download-update', async (_event, version) => {
     const ver = typeof version === 'string' ? version.trim().replace(/^v/i, '') : '';
     const url = serverInstallerUrl(ver);
-    const fileName = ver ? `Hafez-Way-Admin-Setup-${ver}.exe` : 'Hafez-Way-Admin-Setup.exe';
+    const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
+    const fileName =
+      process.platform === 'darwin'
+        ? ver
+          ? `Hafez-Way-Admin-${ver}-${arch}.dmg`
+          : `Hafez-Way-Admin-${arch}.dmg`
+        : ver
+          ? `Hafez-Way-Admin-Setup-${ver}.exe`
+          : 'Hafez-Way-Admin-Setup.exe';
     try {
       const destPath = await downloadUrlToDownloads(url, fileName, (progress) => {
         sendToWindows('admin:update-download-progress', {
@@ -740,6 +815,7 @@ function setupAutoUpdater(win) {
 }
 
 app.whenReady().then(() => {
+  setupMacMenu();
   const win = createWindow();
   setupAutoUpdater(win);
 });

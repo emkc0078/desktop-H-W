@@ -11,7 +11,7 @@ export function LanguageSwitcher({ className = '' }: { className?: string }) {
 
   return (
     <div
-      className={`inline-flex rounded-lg border border-gray-300 bg-white p-0.5 dark:border-gray-600 dark:bg-gray-800 ${className}`}
+      className={`inline-flex rounded-xl border border-gray-200/90 bg-gray-100/80 p-0.5 dark:border-gray-700/80 dark:bg-gray-800/80 ${className}`}
       role="group"
       aria-label={t('language.label')}
     >
@@ -24,10 +24,10 @@ export function LanguageSwitcher({ className = '' }: { className?: string }) {
             onClick={() => setLocale(opt.value)}
             aria-pressed={active}
             aria-label={opt.value === 'en' ? t('language.en') : t('language.ar')}
-            className={`min-w-[2.5rem] rounded-md px-2.5 py-1.5 text-sm font-semibold transition ${
+            className={`min-w-[2.25rem] rounded-lg px-2.5 py-1 text-xs font-bold tracking-wide transition ${
               active
-                ? 'bg-brand-primary text-white shadow-sm'
-                : 'text-text-secondary hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'
+                ? 'bg-white text-brand-primaryDark shadow-sm dark:bg-gray-900 dark:text-brand-primaryLight'
+                : 'text-text-muted hover:text-text-primary dark:text-gray-400 dark:hover:text-gray-100'
             }`}
           >
             {opt.short}

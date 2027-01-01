@@ -14,10 +14,13 @@
     "dist": "npm run bump && npm run icons && npm run build && electron-builder --publish never",
     "dist:win": "npm run bump && npm run icons && npm run build && electron-builder --win --x64 --publish never",
     "dist:mac": "npm run bump && npm run icons && npm run build && electron-builder --mac --publish never",
+    "dist:mac:arm64": "npm run icons && npm run build && electron-builder --mac --arm64 --publish never",
+    "dist:mac:x64": "npm run icons && npm run build && electron-builder --mac --x64 --publish never",
+    "dist:mac:all": "npm run icons && npm run build && electron-builder --mac --arm64 --x64 --publish never",
     "dist:ci": "npm run icons && npm run build && electron-builder --publish never",
     "release": "npm run bump && npm run icons && npm run build && electron-builder --win --mac --x64 --publish always && node scripts/print-release-link.cjs",
     "release:win": "npm run bump && npm run icons && npm run build && electron-builder --win --x64 --publish always && node scripts/print-release-link.cjs",
-    "release:mac": "npm run bump && npm run icons && npm run build && electron-builder --mac --publish always && node scripts/print-release-link.cjs",
+    "release:mac": "npm run bump && npm run icons && npm run build && electron-builder --mac --arm64 --x64 --publish always && node scripts/print-release-link.cjs",
     "update:emergency": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/emergency-update.ps1",
     "lint": "eslint .",
     "typecheck": "tsc -b",
@@ -67,10 +70,30 @@
     },
     "mac": {
       "icon": "build/icon.icns",
+      "category": "public.app-category.utilities",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "Hafez-Way-Admin-${version}-${arch}.${ext}",
       "target": [
-        "dmg"
-      ],
-      "category": "public.app-category.utilities"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "Hafez Way Admin ${version}",
+      "internetEnabled": false
     },
     "publish": [
       {
