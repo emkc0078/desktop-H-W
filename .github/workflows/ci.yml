@@ -18,6 +18,15 @@ on:
           - both
           - windows
           - macos
+      macos_runner:
+        description: 'macOS runner (switch to macos-15-intel if macos-latest is congested)'
+        required: false
+        default: 'macos-latest'
+        type: choice
+        options:
+          - macos-latest
+          - macos-15-intel
+          - macos-14
 
 concurrency:
   group: desktop-${{ github.workflow }}-${{ github.ref }}
@@ -196,7 +205,7 @@ jobs:
       github.event_name == 'push' ||
       github.event.inputs.target == 'both' ||
       github.event.inputs.target == 'macos'
-    runs-on: macos-latest
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     timeout-minutes: 60
     permissions:
       contents: write
